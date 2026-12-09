@@ -12,7 +12,7 @@ from ventureforge.ideate import ideate
 from ventureforge.llm import LLM, StageRefused
 from ventureforge.pipeline import run_research, weighted_score
 from ventureforge.report import build_report, github_anchor, load_run, save_run
-from ventureforge.stages import SCORE_WEIGHTS, STAGES, STAGE_BY_KEY
+from ventureforge.stages import SCORE_WEIGHTS, STAGE_BY_KEY, STAGES
 
 
 def usage(searches=0):
@@ -42,7 +42,9 @@ VERDICT = {
     "key_strengths": ["Clear pain"],
     "key_risks": ["CAC"],
     "kill_criteria": ["<5% landing page conversion"],
-    "assumptions_to_validate": [{"assumption": "SMBs pay $50/mo", "cheapest_test": "pre-sales", "success_threshold": "10 paid"}],
+    "assumptions_to_validate": [
+        {"assumption": "SMBs pay $50/mo", "cheapest_test": "pre-sales", "success_threshold": "10 paid"}
+    ],
     "profitability": {
         "revenue_model": "SaaS",
         "gross_margin_estimate": "80%",
@@ -219,3 +221,14 @@ def test_billing_error_stops_run_and_resume_finishes_it(tmp_path):
     assert "## Idea Framing" not in reran
     save_run(run2, tmp_path, folder)
     assert "70/100" in (folder / "report.md").read_text()
+
+
+def test_budget_cap_stops_new_stages_and_is_resumable(tmp_path):
+    run = run_research("idea", llm=LLM(client=FakeClient()), max_cost=0.01)
+    assert set(run.results) == {"framing"}
+    assert run.stopped and "max-cost" in run.stopped
+    assert run.errors["verdict"].startswith("not run")
+    folder = save_run(run, tmp_path)
+    _, existing = load_run(folder)
+    run2 = run_research("idea", llm=LLM(client=FakeClient()), existing=existing)
+    assert not run2.errors

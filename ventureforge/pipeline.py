@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
-from typing import Callable
 
 from .llm import LLM, StageResult, Usage, is_fatal
 from .stages import SCORE_WEIGHTS, STAGES, SYSTEM_PROMPT, VERDICT_SCHEMA, Stage
@@ -26,6 +26,7 @@ class ResearchRun:
     model: str
     results: dict[str, StageResult] = field(default_factory=dict)
     errors: dict[str, str] = field(default_factory=dict)
+    stopped: str | None = None  # why the run stopped early, if it did
 
     @property
     def usage(self) -> Usage:
@@ -82,8 +83,14 @@ def run_research(
     on_error: Callable[[Stage, Exception], None] | None = None,
     on_event: Callable[[Stage, str], None] | None = None,
     existing: dict[str, StageResult] | None = None,
+    max_cost: float | None = None,
 ) -> ResearchRun:
-    """Run the pipeline. Stages already in ``existing`` (from an earlier run) are reused."""
+    """Run the pipeline and return what finished.
+
+    Stages already in ``existing`` (from an earlier run) are reused. Once the estimated spend
+    reaches ``max_cost``, or an account/billing error occurs, no new stages are started;
+    stages already running finish, and the run can be completed later with ``existing``.
+    """
     if depth not in DEPTHS:
         raise ValueError(f"depth must be one of {sorted(DEPTHS)}")
     cfg = DEPTHS[depth]
@@ -91,7 +98,6 @@ def run_research(
     run.results.update(existing or {})
     pending = [s for s in stages if s.key not in run.results]
     failed: set[str] = set()
-    aborted = False
 
     def execute(stage: Stage) -> StageResult:
         return llm.run(
@@ -103,8 +109,10 @@ def run_research(
             on_event=(lambda msg, s=stage: on_event(s, msg)) if on_event else None,
         )
 
-    with ThreadPoolExecutor(max_workers=max_parallel) as pool:
-        running: dict[Future, Stage] = {}
+    stop_reason: str | None = None
+    pool = ThreadPoolExecutor(max_workers=max_parallel)
+    running: dict[Future, Stage] = {}
+    try:
         while pending or running:
             # Skip stages whose dependencies failed.
             for stage in list(pending):
@@ -112,7 +120,7 @@ def run_research(
                     pending.remove(stage)
                     failed.add(stage.key)
                     run.errors[stage.key] = "skipped: a stage it depends on failed"
-            ready = [] if aborted else [s for s in pending if all(d in run.results for d in s.deps)]
+            ready = [] if stop_reason else [s for s in pending if all(d in run.results for d in s.deps)]
             for stage in ready:
                 pending.remove(stage)
                 if on_start:
@@ -131,12 +139,23 @@ def run_research(
                     if on_error:
                         on_error(stage, exc)
                     if is_fatal(exc):
-                        aborted = True
+                        stop_reason = "the run stopped after an account or billing error"
                     continue
                 run.results[stage.key] = result
                 if on_done:
                     on_done(stage, result)
-    if aborted:
+                if max_cost is not None and not stop_reason and run.usage.cost(llm.model) >= max_cost:
+                    stop_reason = f"the run reached its --max-cost budget of ${max_cost:.2f}"
+    except KeyboardInterrupt:
+        stop_reason = "the run was interrupted"
+        for stage in running.values():
+            run.errors[stage.key] = f"not finished: {stop_reason}"
+        running.clear()
+        pool.shutdown(wait=False, cancel_futures=True)
+    else:
+        pool.shutdown(wait=True)
+    if stop_reason:
+        run.stopped = stop_reason
         for stage in pending:
-            run.errors.setdefault(stage.key, "not run: the run stopped after an account or billing error")
+            run.errors.setdefault(stage.key, f"not run: {stop_reason}")
     return run

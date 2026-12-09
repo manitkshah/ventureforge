@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any
 
 import anthropic
 
@@ -26,6 +27,7 @@ PRICING = {
 }
 WEB_SEARCH_PRICE_PER_1K = 10.00
 
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 MAX_RESUMES = 8
 
@@ -34,9 +36,7 @@ def is_fatal(exc: BaseException) -> bool:
     """Errors that will fail every remaining stage too (auth, billing), so stop the run."""
     if isinstance(exc, (anthropic.AuthenticationError, anthropic.PermissionDeniedError)):
         return True
-    if isinstance(exc, anthropic.APIStatusError) and "credit balance" in str(exc).lower():
-        return True
-    return False
+    return bool(isinstance(exc, anthropic.APIStatusError) and "credit balance" in str(exc).lower())
 
 
 class StageRefused(RuntimeError):
@@ -52,7 +52,7 @@ class Usage:
     web_fetches: int = 0
     seconds: float = 0.0
 
-    def add(self, other: "Usage") -> None:
+    def add(self, other: Usage) -> None:
         for name in self.__dataclass_fields__:
             setattr(self, name, getattr(self, name) + getattr(other, name))
 
@@ -151,9 +151,9 @@ class LLM:
                             if url:
                                 sources.setdefault(url, getattr(r, "title", None) or url)
                 elif btype == "server_tool_use" and on_event:
-                    q = (getattr(block, "input", None) or {}).get("query") or (
-                        getattr(block, "input", None) or {}
-                    ).get("url")
+                    q = (getattr(block, "input", None) or {}).get("query") or (getattr(block, "input", None) or {}).get(
+                        "url"
+                    )
                     if q:
                         on_event(f"{block.name}: {q}")
 
@@ -189,9 +189,7 @@ def _accumulate_usage(usage: Usage, msg: Any) -> None:
     u = getattr(msg, "usage", None)
     if u is None:
         return
-    usage.input_tokens += (getattr(u, "input_tokens", 0) or 0) + (
-        getattr(u, "cache_creation_input_tokens", 0) or 0
-    )
+    usage.input_tokens += (getattr(u, "input_tokens", 0) or 0) + (getattr(u, "cache_creation_input_tokens", 0) or 0)
     usage.cache_read_tokens += getattr(u, "cache_read_input_tokens", 0) or 0
     usage.output_tokens += getattr(u, "output_tokens", 0) or 0
     stu = getattr(u, "server_tool_use", None)
