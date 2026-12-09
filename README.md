@@ -185,7 +185,8 @@ hold any product review to: show your evidence, show your math, and be willing t
 
 ## Author
 
-**[@manitkshah](https://github.com/manitkshah)**, Principal Product Manager at Oracle.
+**[@manitkshah](https://github.com/manitkshah)**, Principal Product Manager at Oracle ·
+[LinkedIn](https://www.linkedin.com/in/manitkshah/)
 
 VentureForge is a personal project, built and maintained independently. It isn't affiliated
 with or endorsed by Oracle.
