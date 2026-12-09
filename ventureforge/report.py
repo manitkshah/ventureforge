@@ -1,0 +1,169 @@
+"""Turns a ResearchRun into a Markdown report plus machine-readable files."""
+
+from __future__ import annotations
+
+import json
+import re
+from datetime import date
+from pathlib import Path
+
+from .pipeline import ResearchRun
+from .stages import SCORE_WEIGHTS, STAGES
+
+VERDICT_LABEL = {
+    "GO": "GO",
+    "GO_WITH_CONDITIONS": "GO, with conditions",
+    "PIVOT": "PIVOT",
+    "NO_GO": "NO-GO",
+}
+
+
+def slugify(text: str, max_len: int = 50) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    return slug[:max_len].rstrip("-") or "idea"
+
+
+def github_anchor(heading: str) -> str:
+    """Anchor GitHub generates for a Markdown heading."""
+    return re.sub(r"[^a-z0-9 _-]", "", heading.lower()).replace(" ", "-")
+
+
+def _title(dim: str) -> str:
+    return dim.replace("_", " ").capitalize()
+
+
+def verdict_markdown(run: ResearchRun) -> str:
+    v = run.verdict
+    if not v:
+        return "## Viability Verdict\n\n_The verdict stage did not complete._\n"
+    lines = [
+        "## Viability Verdict",
+        "",
+        f"**Verdict: {VERDICT_LABEL.get(v['verdict'], v['verdict'])}** · "
+        f"**Score: {run.overall_score}/100** · Confidence: {v['confidence']}",
+        "",
+        f"> {v['one_line_summary']}",
+        "",
+        "| Dimension | Score (1-10) | Weight | Rationale |",
+        "|---|---|---|---|",
+    ]
+    for s in v["scores"]:
+        w = SCORE_WEIGHTS.get(s["dimension"], 0)
+        rationale = s["rationale"].replace("|", "\\|").replace("\n", " ")
+        lines.append(f"| {_title(s['dimension'])} | {s['score']} | {w:.0%} | {rationale} |")
+    p = v["profitability"]
+    lines += [
+        "",
+        "### Profitability snapshot",
+        f"- **Revenue model:** {p['revenue_model']}",
+        f"- **Gross margin:** {p['gross_margin_estimate']}",
+        f"- **LTV:CAC:** {p['ltv_to_cac_estimate']}",
+        f"- **Break-even:** {p['months_to_break_even_estimate']}",
+        f"- **Capital to start:** {p['startup_capital_needed_usd']}",
+        "",
+        "### Key strengths",
+        *[f"- {x}" for x in v["key_strengths"]],
+        "",
+        "### Key risks",
+        *[f"- {x}" for x in v["key_risks"]],
+        "",
+        "### Kill criteria (stop or pivot if...)",
+        *[f"- {x}" for x in v["kill_criteria"]],
+        "",
+        "### Assumptions to validate first",
+        "| Assumption | Cheapest test | Success threshold |",
+        "|---|---|---|",
+        *[
+            f"| {a['assumption']} | {a['cheapest_test']} | {a['success_threshold']} |"
+            for a in v["assumptions_to_validate"]
+        ],
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def build_report(run: ResearchRun) -> str:
+    usage = run.usage
+    out = [
+        f"# VentureForge Report: {run.idea.strip().splitlines()[0][:100]}",
+        "",
+        f"_Generated {date.today().isoformat()} · model `{run.model}` · depth `{run.depth}` · "
+        f"{usage.web_searches} web searches · est. cost ${usage.cost(run.model):.2f}_",
+        "",
+        "> AI-generated research. Figures marked as estimates are assumptions, and sources "
+        "should be checked before you commit money.",
+        "",
+        "## The idea",
+        "",
+        run.idea.strip(),
+        "",
+    ]
+    if run.context.strip():
+        out += ["**Founder context:** " + run.context.strip(), ""]
+
+    out += ["## Contents", ""]
+    for s in STAGES:
+        if s.key in run.results:
+            out.append(f"- [{s.title}](#{github_anchor(s.title)})")
+    out.append("")
+
+    # Verdict first: it's what the reader wants, then the evidence behind it.
+    out.append(verdict_markdown(run))
+    for s in STAGES:
+        if s.key == "verdict" or s.key not in run.results:
+            continue
+        text = run.results[s.key].text
+        if not text.lstrip().startswith("## "):
+            text = f"## {s.title}\n\n{text}"
+        out += [text, ""]
+
+    if run.errors:
+        out += ["## Incomplete stages", ""]
+        out += [f"- **{k}**: {v}" for k, v in run.errors.items()]
+        out.append("")
+
+    sources: dict[str, str] = {}
+    for r in run.results.values():
+        for src in r.sources:
+            sources.setdefault(src["url"], src["title"])
+    if sources:
+        out += ["## Sources consulted", ""]
+        out += [f"{i}. [{t}]({u})" for i, (u, t) in enumerate(sources.items(), 1)]
+        out.append("")
+    return "\n".join(out)
+
+
+def save_run(run: ResearchRun, out_dir: Path) -> Path:
+    folder = out_dir / f"{date.today().isoformat()}-{slugify(run.idea)}"
+    n = 2
+    while folder.exists():
+        folder = out_dir / f"{date.today().isoformat()}-{slugify(run.idea)}-{n}"
+        n += 1
+    (folder / "stages").mkdir(parents=True)
+    (folder / "report.md").write_text(build_report(run), encoding="utf-8")
+    for i, s in enumerate(STAGES, 1):
+        r = run.results.get(s.key)
+        if r is not None:
+            body = json.dumps(r.data, indent=2) if r.data is not None else r.text
+            ext = "json" if r.data is not None else "md"
+            (folder / "stages" / f"{i:02d}-{s.key}.{ext}").write_text(body, encoding="utf-8")
+    usage = run.usage
+    summary = {
+        "idea": run.idea,
+        "context": run.context,
+        "model": run.model,
+        "depth": run.depth,
+        "overall_score": run.overall_score,
+        "verdict": run.verdict,
+        "errors": run.errors,
+        "usage": {
+            "input_tokens": usage.input_tokens,
+            "output_tokens": usage.output_tokens,
+            "cache_read_tokens": usage.cache_read_tokens,
+            "web_searches": usage.web_searches,
+            "web_fetches": usage.web_fetches,
+            "estimated_cost_usd": round(usage.cost(run.model), 2),
+        },
+    }
+    (folder / "scorecard.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    return folder
