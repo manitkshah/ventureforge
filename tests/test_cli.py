@@ -35,3 +35,7 @@ def test_requires_an_idea(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
     result = runner.invoke(app, ["research"])
     assert result.exit_code == 2
+
+
+def test_fast_requires_supported_model():
+    assert runner.invoke(app, ["research", "x", "--fast", "--model", "claude-haiku-5-5"]).exit_code == 2

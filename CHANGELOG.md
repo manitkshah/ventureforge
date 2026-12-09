@@ -2,6 +2,12 @@
 
 All notable changes to VentureForge. This project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- `--fast` uses Claude fast mode (Opus 5.5) for up to ~2.5x faster output at 2x token price; cost estimates account for it.
+- README author links.
+
 ## [0.2.0] - 2026-12-09
 
 Production hardening, driven by the first live run.

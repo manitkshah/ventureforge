@@ -108,6 +108,7 @@ vforge research --resume reports/2026-12-09-your-idea
 | `--model` | `claude-opus-5-5` | Any Claude model ID (env `VENTUREFORGE_MODEL`), e.g. `claude-sonnet-5-5` for cheaper runs |
 | `--effort` | by depth | `low`, `medium`, `high`, `xhigh`, `max` |
 | `--out` | `reports/` | Where reports are written |
+| `--fast` | off | Claude fast mode on Opus 5.5: up to ~2.5x faster output at 2x token price |
 | `--quiet` | off | Hide individual search queries |
 | `--no-fallbacks` | fallbacks on | If Claude declines a request, the API retries on a fallback model; this turns that off |
 
