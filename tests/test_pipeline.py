@@ -242,3 +242,13 @@ def test_fast_mode_sets_speed_and_doubles_cost_estimate():
     assert result.usage.cost("claude-opus-5-5") > normal.usage.cost("claude-opus-5-5")
     with pytest.raises(ValueError):
         LLM(client=client, model="claude-haiku-5-5", fast=True)
+
+
+def test_report_lists_inline_citations_when_sources_missing(tmp_path):
+    from ventureforge.llm import StageResult
+    from ventureforge.pipeline import ResearchRun
+
+    run = ResearchRun(idea="i", context="", depth="standard", model="claude-opus-5-5")
+    run.results["market"] = StageResult(text="## Market Analysis\nGrew 14% ([Report](https://ex.com/r)).")
+    report = build_report(run)
+    assert "## Sources consulted" in report and "[Report](https://ex.com/r)" in report.split("## Sources consulted")[1]

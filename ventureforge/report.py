@@ -11,6 +11,8 @@ from .llm import StageResult
 from .pipeline import ResearchRun
 from .stages import SCORE_WEIGHTS, STAGES
 
+INLINE_LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
+
 VERDICT_LABEL = {
     "GO": "GO",
     "GO_WITH_CONDITIONS": "GO, with conditions",
@@ -127,6 +129,9 @@ def build_report(run: ResearchRun) -> str:
     for r in run.results.values():
         for src in r.sources:
             sources.setdefault(src["url"], src["title"])
+        # Inline citations count too (and are all we have for runs saved before v0.2).
+        for title, url in INLINE_LINK.findall(r.text):
+            sources.setdefault(url, title)
     if sources:
         out += ["## Sources consulted", ""]
         out += [f"{i}. [{t}]({u})" for i, (u, t) in enumerate(sources.items(), 1)]
