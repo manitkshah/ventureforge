@@ -27,10 +27,13 @@ class ResearchRun:
     results: dict[str, StageResult] = field(default_factory=dict)
     errors: dict[str, str] = field(default_factory=dict)
     stopped: str | None = None  # why the run stopped early, if it did
+    prior_usage: Usage = field(default_factory=Usage)  # spend from earlier sessions of a resumed run
 
     @property
     def usage(self) -> Usage:
+        """Total usage across this session and any earlier sessions of a resumed run."""
         total = Usage()
+        total.add(self.prior_usage)
         for r in self.results.values():
             total.add(r.usage)
         return total
@@ -84,6 +87,7 @@ def run_research(
     on_event: Callable[[Stage, str], None] | None = None,
     existing: dict[str, StageResult] | None = None,
     max_cost: float | None = None,
+    prior_usage: Usage | None = None,
 ) -> ResearchRun:
     """Run the pipeline and return what finished.
 
@@ -96,6 +100,8 @@ def run_research(
     cfg = DEPTHS[depth]
     run = ResearchRun(idea=idea, context=context, depth=depth, model=llm.model)
     run.results.update(existing or {})
+    if prior_usage is not None:
+        run.prior_usage = prior_usage
     pending = [s for s in stages if s.key not in run.results]
     failed: set[str] = set()
 
@@ -144,7 +150,8 @@ def run_research(
                 run.results[stage.key] = result
                 if on_done:
                     on_done(stage, result)
-                if max_cost is not None and not stop_reason and run.usage.cost(llm.model) >= max_cost:
+                session_cost = run.usage.cost(llm.model) - run.prior_usage.cost(llm.model)
+                if max_cost is not None and not stop_reason and session_cost >= max_cost:
                     stop_reason = f"the run reached its --max-cost budget of ${max_cost:.2f}"
     except KeyboardInterrupt:
         stop_reason = "the run was interrupted"

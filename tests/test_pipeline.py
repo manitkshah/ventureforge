@@ -252,3 +252,16 @@ def test_report_lists_inline_citations_when_sources_missing(tmp_path):
     run.results["market"] = StageResult(text="## Market Analysis\nGrew 14% ([Report](https://ex.com/r)).")
     report = build_report(run)
     assert "## Sources consulted" in report and "[Report](https://ex.com/r)" in report.split("## Sources consulted")[1]
+
+
+def test_resume_reports_total_usage_and_budget_is_per_session(tmp_path):
+    from ventureforge.report import prior_usage
+
+    first = run_research("idea", llm=LLM(client=FakeClient()), max_cost=0.01)
+    folder = save_run(first, tmp_path)
+    card, existing = load_run(folder)
+    prior = prior_usage(card)
+    assert prior.input_tokens == first.usage.input_tokens > 0
+    second = run_research("idea", llm=LLM(client=FakeClient()), existing=existing, prior_usage=prior, max_cost=100)
+    assert not second.errors
+    assert second.usage.input_tokens > prior.input_tokens

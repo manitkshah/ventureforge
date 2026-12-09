@@ -20,9 +20,9 @@ from rich.table import Table
 
 from . import __version__
 from .ideate import ideas_markdown, ideate
-from .llm import DEFAULT_MODEL, EFFORTS, FAST_MODELS, LLM
+from .llm import DEFAULT_MODEL, EFFORTS, FAST_MODELS, LLM, Usage
 from .pipeline import DEPTHS, ResearchRun, run_research
-from .report import VERDICT_LABEL, load_run, save_run, slugify
+from .report import VERDICT_LABEL, load_run, prior_usage, save_run, slugify
 from .stages import STAGES
 
 app = typer.Typer(
@@ -103,7 +103,7 @@ def _print_summary(run: ResearchRun, folder: Path, started: float) -> None:
     console.print(
         f"[dim]{(time.monotonic() - started) / 60:.1f} min · "
         f"{usage.input_tokens + usage.cache_read_tokens:,} in / {usage.output_tokens:,} out tokens · "
-        f"{usage.web_searches} searches · est. ${usage.cost(run.model):.2f} this session[/dim]"
+        f"{usage.web_searches} searches · est. ${usage.cost(run.model):.2f} total[/dim]"
     )
     console.print(f"\nReport: [bold]{folder / 'report.md'}[/bold]")
 
@@ -122,6 +122,7 @@ def _research(
     fast: bool = False,
     resume_folder: Optional[Path] = None,
     existing: Optional[dict] = None,
+    prior: Optional[Usage] = None,
 ) -> ResearchRun:
     llm = LLM(model=model, effort=effort or DEPTHS[depth]["effort"], use_fallbacks=fallbacks, fast=fast)
     started = time.monotonic()
@@ -165,6 +166,7 @@ def _research(
         on_event=None if quiet else on_event,
         existing=existing,
         max_cost=max_cost,
+        prior_usage=prior,
     )
     folder = save_run(run, out, resume_folder)
     _print_summary(run, folder, started)
@@ -228,6 +230,7 @@ def research(
             fast=fast,
             resume_folder=resume,
             existing=existing,
+            prior=prior_usage(card),
         )
     else:
         run = _research(

@@ -96,12 +96,18 @@ spent on an idea that a few hours of honest research would have killed or reshap
 
 The first live run ("Fixsmith", an AI home-repair assistant) is the reason v0.2 exists:
 
-- **It ran out of API credit after 2 of 9 stages** and then attempted two more stages that also
+- **The first attempt ran out of API credit after 2 of 9 stages** and then attempted two more stages that also
   failed. → Shipped fail-fast on billing errors and `--resume`, so the $2.84 already spent
-  isn't wasted.
+  isn't wasted. The second attempt ran out after 8 of 9; `--resume` finished the last stage for $0.65
+  instead of a ~$16 re-run.
 - **Input tokens dominated cost** (558K input vs 24K output for three stages): search results and
-  fetched pages are read into context. → Enabled prompt caching, added `--max-cost`, and updated
-  the README's cost guidance from "a few dollars" to "$8-12" for a standard run.
-- **The two stages that finished were genuinely useful**: they surfaced a direct competitor launched
-  a year earlier and reframed the idea around its weakest assumption (repair frequency).
-  That's the core value proposition, confirmed.
+  fetched pages are read into context. → Enabled prompt caching and added `--max-cost`. My
+  pre-launch estimate of $8-12 per run was too low (see next point), and the README now quotes
+  measured numbers.
+- **The full run cost $16.89 and took ~28 minutes**, against a target of ≤ $10 and ≤ 15 minutes
+  (3.3M input tokens). The cost and speed targets are not yet met. → Prompt caching (v0.2), `--fast`,
+  and passing condensed summaries of earlier stages instead of their full text are the next levers
+  (see [roadmap](roadmap.md)).
+- **The output was worth it**: a PIVOT verdict (39/100) that found a direct competitor launched a year
+  earlier, showed paid acquisition can never pay back, and proposed a narrower, testable wedge with a
+  $5-8k validation test and hard kill criteria. See the [example report](../examples/README.md).

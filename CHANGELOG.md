@@ -7,6 +7,14 @@ All notable changes to VentureForge. This project follows [Semantic Versioning](
 ### Added
 - `--fast` uses Claude fast mode (Opus 5.5) for up to ~2.5x faster output at 2x token price; cost estimates account for it.
 - README author links.
+- `examples/fixsmith/`: a real, full report from the first dogfooding run (PIVOT, 39/100).
+
+### Fixed
+- Resumed runs report total usage and cost across sessions; `--max-cost` applies to the current session.
+- Reports list inline citation links under "Sources consulted", so runs saved before v0.2 keep their source list.
+
+### Changed
+- README cost and time guidance now uses measured numbers (~$17, ~28 minutes for a standard run).
 
 ## [0.2.0] - 2026-12-09
 

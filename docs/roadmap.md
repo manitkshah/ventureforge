@@ -15,6 +15,7 @@ Organized by **Now / Next / Later** rather than dates. Priorities are driven by 
 ## Next
 | Item | Why |
 |---|---|
+| **Cut cost per run toward ≤ $10**: pass condensed summaries of earlier stages to later ones, and measure prompt caching savings | The first full run cost $16.89 with 3.3M input tokens |
 | **Evaluation harness** (see [evaluation.md](evaluation.md)) with a fixed set of benchmark ideas | Make prompt and model changes measurable instead of anecdotal |
 | **`vforge compare`**: rank several researched ideas side by side | The real decision is usually "which idea", not "this idea" |
 | **Spreadsheet export** of the unit-economics model (CSV/XLSX) | Founders want to change assumptions and see the numbers move |

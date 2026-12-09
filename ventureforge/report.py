@@ -7,7 +7,7 @@ import re
 from datetime import date
 from pathlib import Path
 
-from .llm import StageResult
+from .llm import StageResult, Usage
 from .pipeline import ResearchRun
 from .stages import SCORE_WEIGHTS, STAGES
 
@@ -199,3 +199,15 @@ def load_run(folder: Path) -> tuple[dict, dict[str, StageResult]]:
             if text.strip():
                 results[s.key] = StageResult(text=text, sources=sources)
     return card, results
+
+
+def prior_usage(card: dict) -> Usage:
+    """Usage recorded in a saved scorecard, so a resumed run reports its total spend."""
+    u = card.get("usage") or {}
+    return Usage(
+        input_tokens=u.get("input_tokens", 0),
+        output_tokens=u.get("output_tokens", 0),
+        cache_read_tokens=u.get("cache_read_tokens", 0),
+        web_searches=u.get("web_searches", 0),
+        web_fetches=u.get("web_fetches", 0),
+    )
