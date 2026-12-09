@@ -98,9 +98,22 @@ vforge ideate "B2B software for veterinary clinics" -n 8 --context "ex-vet tech,
 | `--model` | `claude-opus-5-5` | Any Claude model ID, e.g. `claude-sonnet-5-5` for a cheaper run |
 | `--effort` | by depth | Override: `low`, `medium`, `high`, `xhigh`, `max` |
 | `--out` | `reports/` | Where reports are written |
+| `--resume FOLDER` | | Finish an incomplete run, reusing its completed stages |
 | `--no-fallbacks` | fallbacks on | If Claude declines a request, the API retries it on a fallback model; this turns that off |
 
 `vforge stages` prints the pipeline.
+
+### Resume an incomplete run
+
+If a run stops partway (for example your API credit runs out), VentureForge stops starting
+new stages as soon as it sees an account or billing error, saves what finished, and prints
+the command to finish it. Resuming reuses the completed stages and only runs the rest:
+
+```bash
+vforge research --resume reports/2026-12-09-ai-bookkeeping-for-independent-restaurants
+```
+
+You can pass a new `--context` when resuming; it applies to the stages that still need to run.
 
 ### Output
 
@@ -108,12 +121,14 @@ Each run writes a folder like `reports/2026-12-09-ai-bookkeeping-for-independent
 
 - `report.md`: the full report, verdict first, with a contents list and every source consulted
 - `scorecard.json`: verdict, scores, profitability snapshot, token usage and estimated cost
-- `stages/`: each stage's raw output, so you can rerun or edit one part
+- `stages/`: each stage's raw output and the sources it found, which `--resume` reuses
 
 ## Cost and time
 
 A `standard` run on Claude Opus 5.5 makes 8 Claude requests and roughly 50-70 web searches.
-Expect around 5-15 minutes and a few US dollars per idea; `quick` is cheaper and faster,
+Most of the cost is input tokens: search results and fetched pages are read into context.
+Expect around 10-15 minutes and roughly $8-12 per idea (two stages of a real run cost about
+$2.80); `quick` is cheaper and faster,
 `deep` is more thorough and costs more. The CLI prints the actual token usage and an
 estimated cost at the end of each run. Check current prices at
 [anthropic.com/pricing](https://www.anthropic.com/pricing).

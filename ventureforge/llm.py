@@ -30,6 +30,15 @@ FALLBACK_BETA = "server-side-fallback-2026-07-01"
 MAX_RESUMES = 8
 
 
+def is_fatal(exc: BaseException) -> bool:
+    """Errors that will fail every remaining stage too (auth, billing), so stop the run."""
+    if isinstance(exc, (anthropic.AuthenticationError, anthropic.PermissionDeniedError)):
+        return True
+    if isinstance(exc, anthropic.APIStatusError) and "credit balance" in str(exc).lower():
+        return True
+    return False
+
+
 class StageRefused(RuntimeError):
     """Raised when the model declines a request (stop_reason == "refusal")."""
 
@@ -101,6 +110,9 @@ class LLM:
             "system": system,
             "thinking": {"type": "adaptive"},
             "output_config": output_config,
+            # Server-side search runs several sampling iterations over the same growing
+            # prefix; automatic caching lets later iterations read it at cache prices.
+            "cache_control": {"type": "ephemeral"},
         }
         if web:
             params["tools"] = [

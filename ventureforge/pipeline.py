@@ -7,7 +7,7 @@ from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from typing import Callable
 
-from .llm import LLM, StageResult, Usage
+from .llm import LLM, StageResult, Usage, is_fatal
 from .stages import SCORE_WEIGHTS, STAGES, SYSTEM_PROMPT, VERDICT_SCHEMA, Stage
 
 DEPTHS: dict[str, dict] = {
@@ -81,13 +81,17 @@ def run_research(
     on_done: Callable[[Stage, StageResult], None] | None = None,
     on_error: Callable[[Stage, Exception], None] | None = None,
     on_event: Callable[[Stage, str], None] | None = None,
+    existing: dict[str, StageResult] | None = None,
 ) -> ResearchRun:
+    """Run the pipeline. Stages already in ``existing`` (from an earlier run) are reused."""
     if depth not in DEPTHS:
         raise ValueError(f"depth must be one of {sorted(DEPTHS)}")
     cfg = DEPTHS[depth]
     run = ResearchRun(idea=idea, context=context, depth=depth, model=llm.model)
-    pending = list(stages)
+    run.results.update(existing or {})
+    pending = [s for s in stages if s.key not in run.results]
     failed: set[str] = set()
+    aborted = False
 
     def execute(stage: Stage) -> StageResult:
         return llm.run(
@@ -108,7 +112,7 @@ def run_research(
                     pending.remove(stage)
                     failed.add(stage.key)
                     run.errors[stage.key] = "skipped: a stage it depends on failed"
-            ready = [s for s in pending if all(d in run.results for d in s.deps)]
+            ready = [] if aborted else [s for s in pending if all(d in run.results for d in s.deps)]
             for stage in ready:
                 pending.remove(stage)
                 if on_start:
@@ -126,8 +130,13 @@ def run_research(
                     run.errors[stage.key] = f"{type(exc).__name__}: {exc}"
                     if on_error:
                         on_error(stage, exc)
+                    if is_fatal(exc):
+                        aborted = True
                     continue
                 run.results[stage.key] = result
                 if on_done:
                     on_done(stage, result)
+    if aborted:
+        for stage in pending:
+            run.errors.setdefault(stage.key, "not run: the run stopped after an account or billing error")
     return run

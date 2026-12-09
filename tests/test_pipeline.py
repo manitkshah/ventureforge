@@ -11,7 +11,7 @@ import pytest
 from ventureforge.ideate import ideate
 from ventureforge.llm import LLM, StageRefused
 from ventureforge.pipeline import run_research, weighted_score
-from ventureforge.report import build_report, github_anchor, save_run
+from ventureforge.report import build_report, github_anchor, load_run, save_run
 from ventureforge.stages import SCORE_WEIGHTS, STAGES, STAGE_BY_KEY
 
 
@@ -70,7 +70,8 @@ class FakeStream:
 class FakeClient:
     """Answers each request based on the <task> in the prompt."""
 
-    def __init__(self, fail_stage=None):
+    def __init__(self, fail_stage=None, fail_exc=None):
+        self.fail_exc = fail_exc
         self.calls = []
         self.lock = threading.Lock()
         self.fail_stage = fail_stage
@@ -91,7 +92,7 @@ class FakeClient:
         task = prompt.split("<task>")[1]
         heading = task.strip().splitlines()[0]
         if self.fail_stage and self.fail_stage in heading:
-            raise RuntimeError("boom")
+            raise self.fail_exc or RuntimeError("boom")
         search_result = NS(
             type="web_search_tool_result",
             content=[NS(url="https://example.com/a", title="Example A")],
@@ -133,7 +134,8 @@ def test_full_pipeline_runs_in_dependency_order(tmp_path):
     assert "GO, with conditions" in report and "70/100" in report
     assert "https://example.com/a" in report and "https://example.com/b" in report
     assert json.loads((folder / "scorecard.json").read_text())["overall_score"] == 70
-    assert len(list((folder / "stages").iterdir())) == len(STAGES)
+    assert len(list((folder / "stages").glob("*.sources.json"))) == len(STAGES)
+    assert all(c.get("cache_control") == {"type": "ephemeral"} for c in client.calls)
 
 
 def test_failed_stage_skips_dependents():
@@ -185,3 +187,35 @@ def test_weighted_score_bounds():
 
 def test_anchor_matches_github():
     assert github_anchor(STAGE_BY_KEY["customers"].title) == "customer--demand-signals"
+
+
+def _billing_error():
+    import anthropic
+    import httpx2
+
+    req = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
+    resp = httpx2.Response(400, request=req)
+    return anthropic.BadRequestError(
+        "Your credit balance is too low to access the Anthropic API.", response=resp, body=None
+    )
+
+
+def test_billing_error_stops_run_and_resume_finishes_it(tmp_path):
+    client = FakeClient(fail_stage="Market Analysis", fail_exc=_billing_error())
+    run = run_research("idea", context="ctx", llm=LLM(client=client), max_parallel=1)
+    assert "market" in run.errors and "verdict" in run.errors
+    assert "framing" in run.results
+    folder = save_run(run, tmp_path)
+
+    card, existing = load_run(folder)
+    assert card["idea"] == "idea" and card["context"] == "ctx"
+    assert "framing" in existing and "market" not in existing
+    assert existing["framing"].sources  # sources survive the round trip
+
+    client2 = FakeClient()
+    run2 = run_research(card["idea"], context=card["context"], llm=LLM(client=client2), existing=existing)
+    assert not run2.errors and set(run2.results) == {s.key for s in STAGES}
+    reran = {c["messages"][0]["content"].split("<task>")[1].strip().splitlines()[0] for c in client2.calls}
+    assert "## Idea Framing" not in reran
+    save_run(run2, tmp_path, folder)
+    assert "70/100" in (folder / "report.md").read_text()

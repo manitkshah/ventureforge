@@ -7,6 +7,7 @@ import re
 from datetime import date
 from pathlib import Path
 
+from .llm import StageResult
 from .pipeline import ResearchRun
 from .stages import SCORE_WEIGHTS, STAGES
 
@@ -133,13 +134,15 @@ def build_report(run: ResearchRun) -> str:
     return "\n".join(out)
 
 
-def save_run(run: ResearchRun, out_dir: Path) -> Path:
-    folder = out_dir / f"{date.today().isoformat()}-{slugify(run.idea)}"
-    n = 2
-    while folder.exists():
-        folder = out_dir / f"{date.today().isoformat()}-{slugify(run.idea)}-{n}"
-        n += 1
-    (folder / "stages").mkdir(parents=True)
+def save_run(run: ResearchRun, out_dir: Path, folder: Path | None = None) -> Path:
+    """Write the run to a new folder under ``out_dir``, or into ``folder`` when resuming."""
+    if folder is None:
+        folder = out_dir / f"{date.today().isoformat()}-{slugify(run.idea)}"
+        n = 2
+        while folder.exists():
+            folder = out_dir / f"{date.today().isoformat()}-{slugify(run.idea)}-{n}"
+            n += 1
+    (folder / "stages").mkdir(parents=True, exist_ok=True)
     (folder / "report.md").write_text(build_report(run), encoding="utf-8")
     for i, s in enumerate(STAGES, 1):
         r = run.results.get(s.key)
@@ -147,6 +150,9 @@ def save_run(run: ResearchRun, out_dir: Path) -> Path:
             body = json.dumps(r.data, indent=2) if r.data is not None else r.text
             ext = "json" if r.data is not None else "md"
             (folder / "stages" / f"{i:02d}-{s.key}.{ext}").write_text(body, encoding="utf-8")
+            (folder / "stages" / f"{i:02d}-{s.key}.sources.json").write_text(
+                json.dumps(r.sources, indent=2), encoding="utf-8"
+            )
     usage = run.usage
     summary = {
         "idea": run.idea,
@@ -167,3 +173,24 @@ def save_run(run: ResearchRun, out_dir: Path) -> Path:
     }
     (folder / "scorecard.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     return folder
+
+
+def load_run(folder: Path) -> tuple[dict, dict[str, StageResult]]:
+    """Read a saved run: its scorecard.json and the stages that completed."""
+    card_path = folder / "scorecard.json"
+    if not card_path.exists():
+        raise FileNotFoundError(f"{card_path} not found; is this a VentureForge report folder?")
+    card = json.loads(card_path.read_text(encoding="utf-8"))
+    results: dict[str, StageResult] = {}
+    for i, s in enumerate(STAGES, 1):
+        base = folder / "stages" / f"{i:02d}-{s.key}"
+        src_file = base.with_name(base.name + ".sources.json")
+        sources = json.loads(src_file.read_text(encoding="utf-8")) if src_file.exists() else []
+        if s.structured and base.with_suffix(".json").exists():
+            data = json.loads(base.with_suffix(".json").read_text(encoding="utf-8"))
+            results[s.key] = StageResult(text=json.dumps(data), sources=sources, data=data)
+        elif not s.structured and base.with_suffix(".md").exists():
+            text = base.with_suffix(".md").read_text(encoding="utf-8")
+            if text.strip():
+                results[s.key] = StageResult(text=text, sources=sources)
+    return card, results

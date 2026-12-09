@@ -20,7 +20,7 @@ from . import __version__
 from .ideate import ideas_markdown, ideate
 from .llm import DEFAULT_MODEL, LLM
 from .pipeline import DEPTHS, run_research
-from .report import VERDICT_LABEL, save_run, slugify
+from .report import VERDICT_LABEL, load_run, save_run, slugify
 from .stages import STAGES
 
 app = typer.Typer(
@@ -54,7 +54,17 @@ def _check_credentials() -> None:
             )
 
 
-def _research(idea: str, context: str, depth: str, model: str, out: Path, fallbacks: bool, effort: Optional[str]) -> Path:
+def _research(
+    idea: str,
+    context: str,
+    depth: str,
+    model: str,
+    out: Path,
+    fallbacks: bool,
+    effort: Optional[str],
+    resume_folder: Optional[Path] = None,
+    existing: Optional[dict] = None,
+) -> Path:
     llm = LLM(model=model, effort=effort or DEPTHS[depth]["effort"], use_fallbacks=fallbacks)
     started = time.monotonic()
     timers: dict[str, float] = {}
@@ -77,7 +87,11 @@ def _research(idea: str, context: str, depth: str, model: str, out: Path, fallba
         console.print(f"  [dim]{stage.key} · {msg[:110]}[/dim]")
 
     console.print(Panel.fit(idea.strip()[:400], title="VentureForge · researching", border_style="cyan"))
-    console.print(f"[dim]model {model} · depth {depth} · effort {llm.effort}[/dim]\n")
+    console.print(f"[dim]model {model} · depth {depth} · effort {llm.effort}[/dim]")
+    if existing:
+        names = ", ".join(s.title for s in STAGES if s.key in existing)
+        console.print(f"[dim]Resuming: reusing {len(existing)} finished stage(s): {names}[/dim]")
+    console.print()
     run = run_research(
         idea,
         context=context,
@@ -87,8 +101,9 @@ def _research(idea: str, context: str, depth: str, model: str, out: Path, fallba
         on_done=on_done,
         on_error=on_error,
         on_event=on_event,
+        existing=existing,
     )
-    folder = save_run(run, out)
+    folder = save_run(run, out, resume_folder)
     usage = run.usage
 
     console.print()
@@ -105,6 +120,7 @@ def _research(idea: str, context: str, depth: str, model: str, out: Path, fallba
         )
     if run.errors:
         console.print(f"[yellow]{len(run.errors)} stage(s) incomplete: {', '.join(run.errors)}[/yellow]")
+        console.print(f"[yellow]Fix the cause, then finish it with: vforge research --resume \"{folder}\"[/yellow]")
     console.print(
         f"[dim]{(time.monotonic() - started) / 60:.1f} min · {usage.input_tokens + usage.cache_read_tokens:,} in / "
         f"{usage.output_tokens:,} out tokens · {usage.web_searches} searches · est. ${usage.cost(model):.2f}[/dim]"
@@ -124,8 +140,26 @@ def research(
     effort: Optional[str] = typer.Option(None, "--effort", help="Override effort: low | medium | high | xhigh | max."),
     out: Path = typer.Option(Path("reports"), "--out", "-o", help="Folder for reports."),
     fallbacks: bool = typer.Option(True, "--fallbacks/--no-fallbacks", help="Retry on a fallback model if Claude declines."),
+    resume: Optional[Path] = typer.Option(
+        None, "--resume", "-r", exists=True, file_okay=False, help="Finish an incomplete run: reuse its completed stages."
+    ),
 ):
     """Run the full research and vetting pipeline on one idea."""
+    if resume is not None:
+        _check_credentials()
+        card, existing = load_run(resume)
+        _research(
+            card["idea"],
+            context if context is not None else card.get("context", ""),
+            card.get("depth", depth),
+            card.get("model", model),
+            resume.parent,
+            fallbacks,
+            effort,
+            resume_folder=resume,
+            existing=existing,
+        )
+        return
     if depth not in DEPTHS:
         console.print(f"[red]--depth must be one of: {', '.join(DEPTHS)}[/red]")
         raise typer.Exit(2)
