@@ -1,153 +1,195 @@
 # VentureForge
 
-**An AI agent that researches, vets and plans business ideas end to end.**
+**Find out if your business idea is worth building before you spend months on it.**
 
-Give VentureForge a business idea (or just a space you're curious about) and it runs a
-multi-stage research pipeline on Claude with live web search: it sizes the market, tears
-down competitors, hunts for real demand signals, models unit economics and profitability,
-maps risks and regulation, scores the idea like an investment committee, and then writes a
-go-to-market strategy and an implementation plan you can start on Monday.
+[![CI](https://github.com/manitkshah/ventureforge/actions/workflows/ci.yml/badge.svg)](https://github.com/manitkshah/ventureforge/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.10%20|%203.11%20|%203.12%20|%203.13-blue)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+![Powered by Claude](https://img.shields.io/badge/powered%20by-Claude-D97757)
+
+VentureForge is an open-source AI research agent that does the diligence a good venture analyst
+would do on a business idea. It sizes the market, tears down competitors, looks for real demand
+signals, models unit economics, maps risks, and gives a **GO / PIVOT / NO-GO verdict with a
+scorecard**. Then it writes the go-to-market strategy and a 30/60/90-day plan to act on.
 
 Every claim is meant to be sourced, every estimate shows its math, and the verdict is allowed to be "no".
 
-```
-$ vforge research "Subscription meal-prep kits for people on GLP-1 medications" \
-    --context "2 founders, $50k savings, Austin TX, one has a nutrition background"
+```console
+$ vforge research "AI bookkeeping for independent restaurants" \
+    --context "Solo technical founder, $15k budget, Toronto, wants profit within 12 months"
 
 > Idea Framing ...
-✓ Idea Framing (48s, 4 searches, 21 sources)
-> Market Analysis ...   > Competitive Landscape ...   > Customer & Demand Signals ...
-...
-╭─ Verdict ───────────────────────────────────────────────╮
-│ GO, with conditions  ·  score 68/100  ·  confidence medium │
-╰─────────────────────────────────────────────────────────╯
-Report: reports/2026-12-09-subscription-meal-prep-kits-for-people-on-glp-1/report.md
+✓ Idea Framing (52s, 4 searches, 23 sources)
+> Market Analysis ...  > Competitive Landscape ...  > Customer & Demand Signals ...
+  ...
+╭─ Verdict ────────────────────────────────────────────────────╮
+│ GO, with conditions  ·  score 64/100  ·  confidence medium    │
+╰──────────────────────────────────────────────────────────────╯
+Report: reports/2026-12-09-ai-bookkeeping-for-independent-restaurants/report.md
 ```
-_(Illustrative output.)_
+<sub>Illustrative output.</sub>
 
-## What it does
+## Why VentureForge
 
-| # | Stage | What you get |
+Most ideas fail for reasons that were knowable up front: the market is too small, a well-funded
+competitor already owns it, or customers won't pay enough to cover the cost of acquiring them.
+Finding that out normally takes days of scattered research, so most people skip it. Asking a
+general chatbot gets you confident, unsourced, generic answers.
+
+VentureForge is built around five product principles:
+
+- **Evidence over eloquence.** Live web research on every stage, inline citations, and a list of
+  every source consulted.
+- **Honest by design.** A skeptical analyst persona, an explicit NO-GO option, and kill criteria
+  that tell you when to stop.
+- **Ends in action.** Assumptions to validate with pass/fail thresholds, the cheapest test for
+  each, and a week-by-week plan.
+- **Context matters.** Your budget, skills and location change the verdict, because the same idea
+  can be right for one founder and wrong for another.
+- **Predictable cost.** Budget caps, cost reporting on every run, and resumable runs, so a
+  failure never wastes money.
+
+## What you get
+
+| # | Stage | Output |
 |---|---|---|
-| 1 | **Idea Framing** | Sharpened hypothesis, beachhead customer, job-to-be-done, why now, riskiest assumptions |
-| 2 | **Market Analysis** | TAM / SAM / SOM top-down *and* bottom-up with the math, growth, trends |
+| 1 | **Idea Framing** | Sharpened hypothesis, beachhead customer, job to be done, why now, riskiest assumptions |
+| 2 | **Market Analysis** | TAM / SAM / SOM, top-down *and* bottom-up with the math; growth and trends |
 | 3 | **Competitive Landscape** | 8-15 named competitors, pricing table, review mining, white space, incumbent response |
-| 4 | **Customer & Demand Signals** | Where customers complain, search and spend signals, personas, discovery interview script |
-| 5 | **Business Model & Unit Economics** | Pricing, CAC/LTV/payback, 3-year conservative/base/optimistic P&L, break-even, sensitivity |
-| 6 | **Risks & Regulatory** | Legal/compliance requirements, risk register, failed look-alikes and why |
-| 7 | **Viability Verdict** | GO / GO with conditions / PIVOT / NO-GO, 10-dimension scorecard, weighted 0-100 score, kill criteria, assumptions to test |
-| 8 | **Strategy & Go-to-Market** | Positioning, wedge, pricing, top 3 channels, first-100-customers playbook, moat |
-| 9 | **Implementation Plan** | Validation sprint, MVP scope and stack, setup checklist, 30/60/90-day plan, budget, KPIs, decision gates |
+| 4 | **Customer & Demand Signals** | Where customers complain, search and spend signals, personas, interview script |
+| 5 | **Business Model & Unit Economics** | Pricing, CAC / LTV / payback, 3-year scenarios, break-even, sensitivity |
+| 6 | **Risks & Regulatory** | Compliance requirements, risk register, look-alike failures and why |
+| 7 | **Viability Verdict** | GO / GO with conditions / PIVOT / NO-GO, 10-dimension scorecard, weighted 0-100 score |
+| 8 | **Strategy & Go-to-Market** | Positioning, wedge, pricing, top 3 channels, first 100 customers, moat |
+| 9 | **Implementation Plan** | Validation sprint, MVP scope and stack, 30/60/90-day plan, budget, KPIs, decision gates |
 
-Stages 2-4 run in parallel, then 5-6, then the verdict, strategy and plan. Each stage
-receives the research from the stages it depends on.
+There's also an **ideation mode**: point it at a space you know and it scans for opportunities,
+proposes ideas, pre-screens them, and can hand the best ones to the full pipeline.
 
-There is also an **ideation mode** that scans a space for opportunities, proposes ideas,
-pre-screens them, and can hand the best ones straight to the full pipeline.
+## Quick start
 
-## Install
-
-Requires Python 3.10+.
+Requires Python 3.10+ and a [Claude API](https://platform.claude.com) account. API usage is billed
+separately from a claude.ai subscription.
 
 ```bash
 git clone https://github.com/manitkshah/ventureforge.git
 cd ventureforge
 python -m venv .venv && source .venv/bin/activate
 pip install -e .
-```
 
-### Connect to Claude
-
-VentureForge uses the [Claude API](https://platform.claude.com) (a Claude Console account, which is separate from a claude.ai subscription).
-
-```bash
-ant auth login                 # browser sign-in, no key to copy
-# or
-export ANTHROPIC_API_KEY=sk-ant-...
+ant auth login                 # browser sign-in, or: export ANTHROPIC_API_KEY=sk-ant-...
+vforge doctor                  # checks your setup without spending tokens
+vforge research "Your idea in a sentence or a paragraph" --context "budget, skills, location, goals"
 ```
 
 ## Usage
 
-### Research one idea
-
 ```bash
-vforge research "AI bookkeeping for independent restaurants"
-```
+# Research one idea (longer text can come from files)
+vforge research --idea-file idea.md --context-file me.md
 
-Add founder context. It changes the verdict, because the same idea can be great for one
-founder and wrong for another:
+# A faster, cheaper first pass, or a more thorough one
+vforge research "..." --depth quick
+vforge research "..." --depth deep --max-cost 40
 
-```bash
-vforge research "AI bookkeeping for independent restaurants" \
-  --context "Solo technical founder, $15k budget, based in Toronto, wants profitability within 12 months"
-```
-
-Longer ideas or context can come from files: `--idea-file idea.md --context-file me.md`.
-
-### Generate ideas, then research the best
-
-```bash
+# Generate ideas in a space, then fully research the best one
 vforge ideate "B2B software for veterinary clinics" -n 8 --context "ex-vet tech, can code" --research-top 1
-```
 
-### Options
+# Finish a run that stopped (budget reached, out of credit, Ctrl-C)
+vforge research --resume reports/2026-12-09-your-idea
+```
 
 | Option | Default | Notes |
 |---|---|---|
-| `--depth quick\|standard\|deep` | `standard` | Web searches per stage (4 / 8 / 15) and Claude's effort level (medium / high / xhigh) |
-| `--model` | `claude-opus-5-5` | Any Claude model ID, e.g. `claude-sonnet-5-5` for a cheaper run |
-| `--effort` | by depth | Override: `low`, `medium`, `high`, `xhigh`, `max` |
+| `--depth quick\|standard\|deep` | `standard` | Searches per stage (4 / 8 / 15) and effort (medium / high / xhigh) |
+| `--context` / `--context-file` | | Founder context. Strongly recommended. |
+| `--max-cost` | `$25` | Stops starting new stages at this estimated spend; resumable (env `VENTUREFORGE_MAX_COST`) |
+| `--resume FOLDER` | | Finish an incomplete run, reusing its finished stages |
+| `--model` | `claude-opus-5-5` | Any Claude model ID (env `VENTUREFORGE_MODEL`), e.g. `claude-sonnet-5-5` for cheaper runs |
+| `--effort` | by depth | `low`, `medium`, `high`, `xhigh`, `max` |
 | `--out` | `reports/` | Where reports are written |
-| `--no-fallbacks` | fallbacks on | If Claude declines a request, the API retries it on a fallback model; this turns that off |
+| `--quiet` | off | Hide individual search queries |
+| `--no-fallbacks` | fallbacks on | If Claude declines a request, the API retries on a fallback model; this turns that off |
 
-`vforge stages` prints the pipeline.
-
-### Output
-
-Each run writes a folder like `reports/2026-12-09-ai-bookkeeping-for-independent-restaurants/`:
-
-- `report.md`: the full report, verdict first, with a contents list and every source consulted
-- `scorecard.json`: verdict, scores, profitability snapshot, token usage and estimated cost
-- `stages/`: each stage's raw output, so you can rerun or edit one part
+Each run writes a folder containing `report.md` (verdict first, then the evidence, then every
+source), `scorecard.json` (verdict, scores, profitability snapshot, usage and cost) and `stages/`
+(each stage's raw output and sources).
 
 ## Cost and time
 
-A `standard` run on Claude Opus 5.5 makes 8 Claude requests and roughly 50-70 web searches.
-Expect around 5-15 minutes and a few US dollars per idea; `quick` is cheaper and faster,
-`deep` is more thorough and costs more. The CLI prints the actual token usage and an
-estimated cost at the end of each run. Check current prices at
-[anthropic.com/pricing](https://www.anthropic.com/pricing).
+A `standard` run makes 8 Claude requests and roughly 50-70 web searches. Most of the cost is
+input tokens, since search results and fetched pages are read into context. **Expect about $8-12
+and 10-15 minutes per idea** on Claude Opus 5.5 (in a real run, the first three stages cost
+$2.84). `quick` runs are cheaper, and `--model claude-sonnet-5-5` halves token prices. Every run
+prints its token usage and estimated cost. See [anthropic.com/pricing](https://www.anthropic.com/pricing)
+for current rates.
 
 ## How it works
 
-- `ventureforge/stages.py`: the pipeline. Each stage has its instructions, dependencies and
-  search budget. Edit the prompts here to change what the agent investigates.
-- `ventureforge/pipeline.py`: runs stages in dependency order, in parallel where possible,
-  and computes the weighted score.
-- `ventureforge/llm.py`: one streamed Messages API request per stage, with Anthropic's
-  server-side `web_search` and `web_fetch` tools, adaptive thinking, and structured JSON
-  output for the verdict. Anthropic runs the search tools, so there's no tool loop to host.
-- `ventureforge/report.py`: assembles the Markdown report and JSON scorecard.
-- `ventureforge/ideate.py`: the ideation mode.
-
-Customize the scoring weights in `SCORE_WEIGHTS` (`stages.py`), or add a stage by appending
-a `Stage(...)` with its dependencies.
-
-## Development
-
-```bash
-pip install -e ".[dev]"
-pytest
+```mermaid
+flowchart LR
+    F[1 Framing] --> M[2 Market] & C[3 Competitors] & D[4 Demand]
+    M & C --> E[5 Economics] & R[6 Risks]
+    D & E & R --> V[7 Verdict]
+    V --> S[8 Strategy] --> P[9 Plan]
 ```
 
-Tests run offline against a fake client.
+Each stage is one streamed request to Claude with Anthropic's server-side web search and fetch,
+adaptive thinking and prompt caching. Stages whose inputs are ready run in parallel, and each
+receives the research it depends on. The verdict is schema-validated JSON, and the 0-100 score is
+a weighted average computed in code, so it's consistent and you can re-weight it.
+
+## Documentation
+
+| Doc | What's in it |
+|---|---|
+| [Product requirements](docs/prd.md) | Problem, personas, jobs to be done, goals and non-goals, requirements, success metrics, risks, dogfooding learnings |
+| [Decision log](docs/decisions.md) | Key product and technical decisions, alternatives and trade-offs |
+| [Architecture](docs/architecture.md) | Modules, data flow, reliability and cost design |
+| [Evaluation plan](docs/evaluation.md) | How report quality is measured and protected from regressions |
+| [Roadmap](docs/roadmap.md) | Now / Next / Later |
+| [Changelog](CHANGELOG.md) | Release history |
+
+## Customize it
+
+The methodology lives in plain Python in [`ventureforge/stages.py`](ventureforge/stages.py):
+
+- **Change what a stage investigates** by editing its `instructions`.
+- **Add a stage** by appending a `Stage(...)` with its dependencies; the scheduler handles the rest.
+- **Re-weight the score** with `SCORE_WEIGHTS`, for example to weigh capital efficiency more if
+  you're bootstrapping.
+
+## Contributing
+
+Issues and pull requests are welcome. The test suite runs offline, so you can contribute without
+an API key. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Privacy and security
+
+Your idea and context are sent only to the Anthropic API to do the research, and reports are
+saved locally. VentureForge never writes your API key to disk. See [SECURITY.md](SECURITY.md).
 
 ## Disclaimer
 
-VentureForge produces AI-generated research. It can be wrong, and web sources can be
-outdated. Treat its output as a strong first draft for your own due diligence, not as
-financial, legal or investment advice.
+VentureForge produces AI-generated research. It can be wrong, and web sources can be out of date.
+Treat it as a strong first draft for your own diligence, not as financial, legal or investment
+advice.
+
+## Why I built this
+
+As a product manager, I've spent my career deciding what is worth building. The hardest part is
+never the idea. It's the evidence: sizing the market, understanding the competition, and being
+honest about the economics before committing a team to it. I built VentureForge to make that
+diligence fast, sourced and repeatable for anyone with an idea, and to hold it to the bar I'd
+hold any product review to: show your evidence, show your math, and be willing to say no.
+
+## Author
+
+**[@manitkshah](https://github.com/manitkshah)**, Principal Product Manager at Oracle.
+
+VentureForge is a personal project, built and maintained independently. It isn't affiliated
+with or endorsed by Oracle.
 
 ## License
 
-MIT
+[MIT](LICENSE)

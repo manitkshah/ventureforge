@@ -4,11 +4,27 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ventureforge"
-version = "0.1.0"
-description = "An AI agent that deeply researches, vets and plans business ideas, powered by Claude."
+version = "0.2.0"
+description = "An AI agent that researches, vets and plans business ideas end to end, powered by Claude."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "manitkshah" }]
+keywords = ["ai-agent", "claude", "anthropic", "market-research", "startup", "due-diligence", "business-plan"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "Intended Audience :: Developers",
+    "Topic :: Office/Business",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+]
 dependencies = [
     "anthropic>=2.18,<3",
     "typer>=0.12",
@@ -16,11 +32,31 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.6"]
+
+[project.urls]
+Homepage = "https://github.com/manitkshah/ventureforge"
+Documentation = "https://github.com/manitkshah/ventureforge/tree/main/docs"
+Issues = "https://github.com/manitkshah/ventureforge/issues"
+Changelog = "https://github.com/manitkshah/ventureforge/blob/main/CHANGELOG.md"
 
 [project.scripts]
 ventureforge = "ventureforge.cli:app"
 vforge = "ventureforge.cli:app"
 
+[tool.hatch.build.targets.sdist]
+include = ["ventureforge", "tests", "docs", "examples", "README.md", "LICENSE", "CHANGELOG.md"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["B008", "UP007", "UP045", "RUF001"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["B", "SIM"]

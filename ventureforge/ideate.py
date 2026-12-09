@@ -79,7 +79,7 @@ def ideate(theme: str, *, count: int, context: str, llm: LLM, searches: int = 10
     )
     structured = llm.run(
         SYSTEM_PROMPT,
-        f"{base}\n\n<prior_research stage=\"scan\">\n{scan.text}\n</prior_research>\n\n<task>\n{ideas_task}\n</task>",
+        f'{base}\n\n<prior_research stage="scan">\n{scan.text}\n</prior_research>\n\n<task>\n{ideas_task}\n</task>',
         web=False,
         json_schema=IDEAS_SCHEMA,
     )
@@ -98,7 +98,9 @@ def ideas_markdown(theme: str, result: IdeationResult) -> str:
     out = [f"# VentureForge Ideas: {theme.strip()[:100]}", "", "## Shortlist", ""]
     out += ["| # | Idea | Attractiveness | Feasibility | Startup cost |", "|---|---|---|---|---|"]
     for n, i in enumerate(result.ideas, 1):
-        out.append(f"| {n} | **{i['name']}** | {i['attractiveness']}/10 | {i['feasibility']}/10 | {i['startup_cost']} |")
+        out.append(
+            f"| {n} | **{i['name']}** | {i['attractiveness']}/10 | {i['feasibility']}/10 | {i['startup_cost']} |"
+        )
     out.append("")
     for n, i in enumerate(result.ideas, 1):
         out += [
