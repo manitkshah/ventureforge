@@ -27,7 +27,7 @@ $ vforge research "AI bookkeeping for independent restaurants" \
 ╰──────────────────────────────────────────────────────────────╯
 Report: reports/2026-12-09-ai-bookkeeping-for-independent-restaurants/report.md
 ```
-<sub>Illustrative output.</sub>
+<sub>Illustrative output. **See a real, full report: [Fixsmith, an AI home-repair assistant](examples/README.md) (verdict: PIVOT, 39/100).**</sub>
 
 ## Why VentureForge
 
@@ -108,6 +108,7 @@ vforge research --resume reports/2026-12-09-your-idea
 | `--model` | `claude-opus-5-5` | Any Claude model ID (env `VENTUREFORGE_MODEL`), e.g. `claude-sonnet-5-5` for cheaper runs |
 | `--effort` | by depth | `low`, `medium`, `high`, `xhigh`, `max` |
 | `--out` | `reports/` | Where reports are written |
+| `--fast` | off | Claude fast mode on Opus 5.5: up to ~2.5x faster output at 2x token price |
 | `--quiet` | off | Hide individual search queries |
 | `--no-fallbacks` | fallbacks on | If Claude declines a request, the API retries on a fallback model; this turns that off |
 
@@ -117,11 +118,19 @@ source), `scorecard.json` (verdict, scores, profitability snapshot, usage and co
 
 ## Cost and time
 
-A `standard` run makes 8 Claude requests and roughly 50-70 web searches. Most of the cost is
-input tokens, since search results and fetched pages are read into context. **Expect about $8-12
-and 10-15 minutes per idea** on Claude Opus 5.5 (in a real run, the first three stages cost
-$2.84). `quick` runs are cheaper, and `--model claude-sonnet-5-5` halves token prices. Every run
-prints its token usage and estimated cost. See [anthropic.com/pricing](https://www.anthropic.com/pricing)
+A `standard` run makes 9 Claude requests and roughly 40-70 web searches. Most of the cost is
+input tokens, since search results, fetched pages and earlier stages are read into context.
+
+**Measured:** the [Fixsmith example](examples/README.md) took about 28 minutes and cost about
+**$17** at `standard` depth on Claude Opus 5.5, on v0.1, before prompt caching was added.
+
+To spend less or go faster:
+- `--depth quick` uses fewer searches and lower effort.
+- `--model claude-sonnet-5-5` halves token prices.
+- `--fast` speeds up output about 2.5x, at 2x the token price.
+- `--max-cost` caps spend, and `--resume` means a stopped run never pays twice.
+
+Every run prints its token usage and estimated cost. See [anthropic.com/pricing](https://www.anthropic.com/pricing)
 for current rates.
 
 ## How it works
@@ -185,7 +194,8 @@ hold any product review to: show your evidence, show your math, and be willing t
 
 ## Author
 
-**[@manitkshah](https://github.com/manitkshah)**, Principal Product Manager at Oracle.
+**[@manitkshah](https://github.com/manitkshah)**, Principal Product Manager at Oracle ·
+[LinkedIn](https://www.linkedin.com/in/manitkshah/)
 
 VentureForge is a personal project, built and maintained independently. It isn't affiliated
 with or endorsed by Oracle.

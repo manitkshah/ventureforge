@@ -232,3 +232,36 @@ def test_budget_cap_stops_new_stages_and_is_resumable(tmp_path):
     _, existing = load_run(folder)
     run2 = run_research("idea", llm=LLM(client=FakeClient()), existing=existing)
     assert not run2.errors
+
+
+def test_fast_mode_sets_speed_and_doubles_cost_estimate():
+    client = FakeClient()
+    result = LLM(client=client, fast=True).run("sys", "<task>\n## X\n</task>")
+    assert client.calls[0]["speed"] == "fast"
+    normal = LLM(client=FakeClient()).run("sys", "<task>\n## X\n</task>")
+    assert result.usage.cost("claude-opus-5-5") > normal.usage.cost("claude-opus-5-5")
+    with pytest.raises(ValueError):
+        LLM(client=client, model="claude-haiku-5-5", fast=True)
+
+
+def test_report_lists_inline_citations_when_sources_missing(tmp_path):
+    from ventureforge.llm import StageResult
+    from ventureforge.pipeline import ResearchRun
+
+    run = ResearchRun(idea="i", context="", depth="standard", model="claude-opus-5-5")
+    run.results["market"] = StageResult(text="## Market Analysis\nGrew 14% ([Report](https://ex.com/r)).")
+    report = build_report(run)
+    assert "## Sources consulted" in report and "[Report](https://ex.com/r)" in report.split("## Sources consulted")[1]
+
+
+def test_resume_reports_total_usage_and_budget_is_per_session(tmp_path):
+    from ventureforge.report import prior_usage
+
+    first = run_research("idea", llm=LLM(client=FakeClient()), max_cost=0.01)
+    folder = save_run(first, tmp_path)
+    card, existing = load_run(folder)
+    prior = prior_usage(card)
+    assert prior.input_tokens == first.usage.input_tokens > 0
+    second = run_research("idea", llm=LLM(client=FakeClient()), existing=existing, prior_usage=prior, max_cost=100)
+    assert not second.errors
+    assert second.usage.input_tokens > prior.input_tokens

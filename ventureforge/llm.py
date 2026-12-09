@@ -26,6 +26,9 @@ PRICING = {
     "claude-fable-5-2": (8.00, 40.00),
 }
 WEB_SEARCH_PRICE_PER_1K = 10.00
+# Models that support fast mode (speed="fast"), which bills tokens at 2x the standard rate.
+FAST_MODELS = ("claude-opus-5-5", "claude-fable-5-2")
+FAST_PRICE_MULTIPLIER = 2.0
 
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
@@ -51,13 +54,19 @@ class Usage:
     web_searches: int = 0
     web_fetches: int = 0
     seconds: float = 0.0
+    fast: bool = False
 
     def add(self, other: Usage) -> None:
         for name in self.__dataclass_fields__:
-            setattr(self, name, getattr(self, name) + getattr(other, name))
+            if name == "fast":
+                self.fast = self.fast or other.fast
+            else:
+                setattr(self, name, getattr(self, name) + getattr(other, name))
 
     def cost(self, model: str) -> float:
         inp, out = PRICING.get(model, PRICING[DEFAULT_MODEL])
+        if self.fast:
+            inp, out = inp * FAST_PRICE_MULTIPLIER, out * FAST_PRICE_MULTIPLIER
         return (
             self.input_tokens * inp / 1e6
             + self.cache_read_tokens * inp * 0.05 / 1e6
@@ -82,8 +91,12 @@ class LLM:
         model: str = DEFAULT_MODEL,
         effort: str = "high",
         use_fallbacks: bool = True,
+        fast: bool = False,
         client: anthropic.Anthropic | None = None,
     ) -> None:
+        if fast and model not in FAST_MODELS:
+            raise ValueError(f"Fast mode is only available on: {', '.join(FAST_MODELS)}")
+        self.fast = fast
         self.model = model
         self.effort = effort
         self.use_fallbacks = use_fallbacks
@@ -119,13 +132,16 @@ class LLM:
                 {"type": "web_search_20260318", "name": "web_search", "max_uses": max_searches},
                 {"type": "web_fetch_20260318", "name": "web_fetch", "max_uses": max(2, max_searches // 2)},
             ]
+        if self.fast:
+            # Up to ~2.5x faster output at premium pricing.
+            params["speed"] = "fast"
         if self.use_fallbacks:
             # On a safety decline, the API retries on a suitable fallback model in the same call.
             params["betas"] = [FALLBACK_BETA]
             params["fallbacks"] = "default"
 
         messages: list[dict[str, Any]] = [{"role": "user", "content": prompt}]
-        usage = Usage()
+        usage = Usage(fast=self.fast)
         texts: list[str] = []
         sources: dict[str, str] = {}
         started = time.monotonic()

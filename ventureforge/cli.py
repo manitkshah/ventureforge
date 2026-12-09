@@ -20,9 +20,9 @@ from rich.table import Table
 
 from . import __version__
 from .ideate import ideas_markdown, ideate
-from .llm import DEFAULT_MODEL, EFFORTS, LLM
+from .llm import DEFAULT_MODEL, EFFORTS, FAST_MODELS, LLM, Usage
 from .pipeline import DEPTHS, ResearchRun, run_research
-from .report import VERDICT_LABEL, load_run, save_run, slugify
+from .report import VERDICT_LABEL, load_run, prior_usage, save_run, slugify
 from .stages import STAGES
 
 app = typer.Typer(
@@ -55,7 +55,9 @@ def _read(text: Optional[str], file: Optional[Path], what: str, required: bool) 
     return value
 
 
-def _validate(depth: str, effort: Optional[str], max_cost: float) -> None:
+def _validate(depth: str, effort: Optional[str], max_cost: float, fast: bool = False, model: str = "") -> None:
+    if fast and model not in FAST_MODELS:
+        raise _fail(f"--fast is only available on: {', '.join(FAST_MODELS)}")
     if depth not in DEPTHS:
         raise _fail(f"--depth must be one of: {', '.join(DEPTHS)}")
     if effort is not None and effort not in EFFORTS:
@@ -101,7 +103,7 @@ def _print_summary(run: ResearchRun, folder: Path, started: float) -> None:
     console.print(
         f"[dim]{(time.monotonic() - started) / 60:.1f} min · "
         f"{usage.input_tokens + usage.cache_read_tokens:,} in / {usage.output_tokens:,} out tokens · "
-        f"{usage.web_searches} searches · est. ${usage.cost(run.model):.2f} this session[/dim]"
+        f"{usage.web_searches} searches · est. ${usage.cost(run.model):.2f} total[/dim]"
     )
     console.print(f"\nReport: [bold]{folder / 'report.md'}[/bold]")
 
@@ -117,10 +119,12 @@ def _research(
     effort: Optional[str],
     max_cost: float,
     quiet: bool = False,
+    fast: bool = False,
     resume_folder: Optional[Path] = None,
     existing: Optional[dict] = None,
+    prior: Optional[Usage] = None,
 ) -> ResearchRun:
-    llm = LLM(model=model, effort=effort or DEPTHS[depth]["effort"], use_fallbacks=fallbacks)
+    llm = LLM(model=model, effort=effort or DEPTHS[depth]["effort"], use_fallbacks=fallbacks, fast=fast)
     started = time.monotonic()
     timers: dict[str, float] = {}
 
@@ -142,7 +146,10 @@ def _research(
         console.print(f"  [dim]{stage.key} · {msg[:110]}[/dim]")
 
     console.print(Panel.fit(idea.strip()[:400], title="VentureForge · researching", border_style="cyan"))
-    console.print(f"[dim]model {model} · depth {depth} · effort {llm.effort} · budget ${max_cost:.2f}[/dim]")
+    console.print(
+        f"[dim]model {model}{' (fast)' if fast else ''} · depth {depth} · effort {llm.effort} · "
+        f"budget ${max_cost:.2f}[/dim]"
+    )
     if existing:
         names = ", ".join(s.title for s in STAGES if s.key in existing)
         console.print(f"[dim]Resuming: reusing {len(existing)} finished stage(s): {names}[/dim]")
@@ -159,6 +166,7 @@ def _research(
         on_event=None if quiet else on_event,
         existing=existing,
         max_cost=max_cost,
+        prior_usage=prior,
     )
     folder = save_run(run, out, resume_folder)
     _print_summary(run, folder, started)
@@ -199,9 +207,12 @@ def research(
         True, "--fallbacks/--no-fallbacks", help="Retry on a fallback model if Claude declines a request."
     ),
     quiet: bool = typer.Option(False, "--quiet", "-q", help="Hide individual search queries."),
+    fast: bool = typer.Option(
+        False, "--fast", help="Use Claude fast mode: up to ~2.5x faster output at 2x token price (Opus 5.5)."
+    ),
 ):
     """Run the full research and vetting pipeline on one idea."""
-    _validate(depth, effort, max_cost)
+    _validate(depth, effort, max_cost, fast, model)
     _require_credentials()
     ctx = _read(context, context_file, "context", False)
     if resume is not None:
@@ -216,8 +227,10 @@ def research(
             effort=effort,
             max_cost=max_cost,
             quiet=quiet,
+            fast=fast,
             resume_folder=resume,
             existing=existing,
+            prior=prior_usage(card),
         )
     else:
         run = _research(
@@ -230,6 +243,7 @@ def research(
             effort=effort,
             max_cost=max_cost,
             quiet=quiet,
+            fast=fast,
         )
     if run.errors:
         raise typer.Exit(1)
@@ -252,12 +266,15 @@ def ideate_cmd(
     max_cost: float = typer.Option(DEFAULT_MAX_COST, "--max-cost", help="Budget per research run, in USD."),
     fallbacks: bool = typer.Option(True, "--fallbacks/--no-fallbacks"),
     quiet: bool = typer.Option(False, "--quiet", "-q"),
+    fast: bool = typer.Option(
+        False, "--fast", help="Use Claude fast mode: up to ~2.5x faster output at 2x token price (Opus 5.5)."
+    ),
 ):
     """Scan a space, generate business ideas and pre-screen them."""
-    _validate(depth, effort, max_cost)
+    _validate(depth, effort, max_cost, fast, model)
     _require_credentials()
     ctx = _read(context, context_file, "context", False)
-    llm = LLM(model=model, effort=effort, use_fallbacks=fallbacks)
+    llm = LLM(model=model, effort=effort, use_fallbacks=fallbacks, fast=fast)
     console.print(Panel.fit(theme, title="VentureForge · ideating", border_style="magenta"))
     with console.status("Scanning the space and generating ideas..."):
         result = ideate(
@@ -297,6 +314,7 @@ def ideate_cmd(
             effort=None,
             max_cost=max_cost,
             quiet=quiet,
+            fast=fast,
         )
 
 

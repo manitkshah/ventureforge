@@ -7,9 +7,11 @@ import re
 from datetime import date
 from pathlib import Path
 
-from .llm import StageResult
+from .llm import StageResult, Usage
 from .pipeline import ResearchRun
 from .stages import SCORE_WEIGHTS, STAGES
+
+INLINE_LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
 
 VERDICT_LABEL = {
     "GO": "GO",
@@ -127,6 +129,9 @@ def build_report(run: ResearchRun) -> str:
     for r in run.results.values():
         for src in r.sources:
             sources.setdefault(src["url"], src["title"])
+        # Inline citations count too (and are all we have for runs saved before v0.2).
+        for title, url in INLINE_LINK.findall(r.text):
+            sources.setdefault(url, title)
     if sources:
         out += ["## Sources consulted", ""]
         out += [f"{i}. [{t}]({u})" for i, (u, t) in enumerate(sources.items(), 1)]
@@ -194,3 +199,15 @@ def load_run(folder: Path) -> tuple[dict, dict[str, StageResult]]:
             if text.strip():
                 results[s.key] = StageResult(text=text, sources=sources)
     return card, results
+
+
+def prior_usage(card: dict) -> Usage:
+    """Usage recorded in a saved scorecard, so a resumed run reports its total spend."""
+    u = card.get("usage") or {}
+    return Usage(
+        input_tokens=u.get("input_tokens", 0),
+        output_tokens=u.get("output_tokens", 0),
+        cache_read_tokens=u.get("cache_read_tokens", 0),
+        web_searches=u.get("web_searches", 0),
+        web_fetches=u.get("web_fetches", 0),
+    )

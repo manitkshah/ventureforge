@@ -1,0 +1,139 @@
+{
+  "verdict": "PIVOT",
+  "confidence": "medium",
+  "one_line_summary": "The pitch as written, a broad AI repair assistant for everything from zips to dishwashers with 3D-printed parts, already exists in iFixit FixBot (free tier) and loses money on paid acquisition, so it should narrow to a technician-verified, right-first-time part service for out-of-warranty washers, dishwashers and dryers (plus non-sealed fridge faults), sold per repair and to small landlords; that version should only proceed if a $5-8k concierge test clears hard accuracy and conversion gates, and even then it is most likely a ~$300k-capital small business, with venture scale only via B2B triage.",
+  "scores": [
+    {
+      "dimension": "market_size_and_growth",
+      "score": 4,
+      "rationale": "Spend at stake is real: $4.7-7.4bn/yr in US appliance repair (IBISWorld $7.4bn 2026; Metastat $4.68bn 2024). It grows only 2.6-2.8% a year, and 58% of owners replace rather than repair. Fixsmith's own revenue pool is much smaller: consumer SAM is ~$30-90M/yr (~$50-150M with non-sealed fridge faults), year-3 consumer SOM is ~$0.5-2.5M, and B2B triage is ~$90-150M (estimate). Appliance CPI fell 4.1% YoY in July 2026 despite tariffs, which works against repair."
+    },
+    {
+      "dimension": "problem_severity_and_demand",
+      "score": 5,
+      "rationale": "The pain is acute and costly: ~$100 minimum technician fee, $180-275 average jobs, 3-7 day waits. People already pay $49-149 for human-backed advice (TruePro, Frontdoor). But each household hits the problem only 0.25-0.4 times a year, stated DIY intent shrinks from 89% to 38% when people actually plan a repair, and willingness to pay for AI-only software is $0-10. FixBot has only 257 US App Store ratings a year after launch. Most of the demand evidence is stated intent from surveys paid for by parts sellers."
+    },
+    {
+      "dimension": "competitive_landscape",
+      "score": 3,
+      "rationale": "There are 6+ AI repair apps priced from free to $49.99/mo. The leader is iFixit FixBot, with a free tier (14 messages and 10 photos a day), an $8.99/mo paid tier, and a white-label/API Enterprise tier that aims at both consumer and B2B. Parts retailers (PartSelect, RepairClinic) own the traffic and the data and could license FixBot within months. The B2B triage channel is already contested by Frontdoor/AHS video triage, Asurion+D&G, Bernard (YC) and Latchel/Haven for landlords. Free ChatGPT and Gemini anchor price at $0."
+    },
+    {
+      "dimension": "differentiation_and_moat",
+      "score": 3,
+      "rationale": "The AI itself is no moat, since every competitor uses the same foundation models. The defensible gaps are narrow and copyable: a right-part guarantee, price comparison across retailers including used parts, published third-party appliance accuracy, one-off pricing, and repair-vs-replace maths. The only potential lasting asset is a proprietary outcome dataset (photo + model + part ordered + confirmed fix), which does not exist yet and needs consented data collection at scale. Parts data sits with retailers and distributors who can also copy the idea."
+    },
+    {
+      "dimension": "unit_economics_and_profitability",
+      "score": 3,
+      "rationale": "Gross profit per started diagnosis is ~$0.77 with affiliate links only and ~$1.31 with 70% drop-ship (estimate). Paid acquisition costs $2.86-7.14 per start on Google and ~$8.12 on Apple Ads, giving LTV:CAC of 0.1-0.38, so it never pays back. Consumer 3-year LTV is only ~$14.50-18.40. Only SEO (LTV:CAC 2.1-4.6) and creators (2.4-3.7) work, and both are unproven at volume. Blended gross margin falls to 19-21% once parts are booked at full value. Without a distributor deal at 18% or better, the business probably does not work."
+    },
+    {
+      "dimension": "capital_efficiency",
+      "score": 4,
+      "rationale": "Validation is cheap: a $5-8k concierge test with revenue from about day 14. Scaling is not: the lean case needs ~$300k and breaks even only at months 34-36 with ~$14k net in year 3. Base needs ~$1.3-1.5M and breaks even around months 42-48. Conservative loses ~$1.1M by year 3. Most of the capital buys a slow climb to a marginal small business."
+    },
+    {
+      "dimension": "execution_feasibility",
+      "score": 5,
+      "rationale": "An MVP is feasible ($15-30k if the founder codes, $60-120k outsourced), and the concierge test is simple to run. The hard parts are operational: licensing model-to-part data rather than scraping it, winning drop-ship terms from consolidating distributors (Marcone, Reliable, Encompass), sourcing technician reviewers, handling wrong-part disputes, and building SEO/creator distribution against PartSelect, RepairClinic and YouTube. The pitch also spreads across consumer, B2B, marketplace and 3D printing, which is the biggest self-inflicted risk."
+    },
+    {
+      "dimension": "regulatory_and_external_risk",
+      "score": 4,
+      "rationale": "The company carries liability for its AI's advice (Moffatt v. Air Canada; Garcia rejected a threshold First Amendment defence). Flood, shock and fire incidents invite insurer subrogation. FTC substantiation risk applies to any accuracy or guarantee claim (DoNotPay order). Selling parts directly adds seller product liability, technician escalation adds California BHGS and AB5 questions, and 3D printing adds IP and heat risk. Externally, search AI answers may cut clicks, the business depends on LLM APIs and affiliate terms, and replacement bias persists. Right-to-repair laws are a mild, slow tailwind."
+    },
+    {
+      "dimension": "timing",
+      "score": 4,
+      "rationale": "Multimodal inference is now cheap and right-to-repair coverage is spreading (25.75% of Americans; California SB 244 covers appliances). But the AI repair category was claimed a year ago by FixBot (Dec 2025), a wave of wrapper apps has already flooded it, new-appliance prices are falling despite tariffs, and B2B appliance protection is consolidating (Asurion/D&G closed Oct 2026). The founder is late to generic AI repair and early only on proven appliance accuracy."
+    },
+    {
+      "dimension": "founder_fit",
+      "score": 5,
+      "rationale": "Unknown. All we know is that the founder personally felt the pain doing home repairs. The research gives no evidence of appliance-technician, AI-engineering, parts e-commerce or B2B sales experience, or of runway or location (the 'zip' spelling hints at the UK, which would shrink SAM to ~$6-18M). Fit depends on whether the founder can code (it cuts MVP cost 4x) and can recruit technicians and distributor partners."
+    }
+  ],
+  "key_strengths": [
+    "The cost gap is concrete. A technician visit runs ~$100 minimum and $180-275 on average, while a DIY part ($20-120) plus a $14.99 Fix Pass sits under the ~15%-of-new-price amount US consumers think a repair is worth (NIM 2025).",
+    "There is a validated price slot between free AI tools ($0-10) and human-backed advice ($49-149). A ~$15-29 technician-verified right-part offer that nobody currently sells exactly fits there.",
+    "FixBot looks weak on appliances (it couldn't locate a thermal fuse; its parts come from iFixit's shallow appliance store). This leaves an opening for appliance depth and price comparison across PartSelect, RepairClinic, AppliancePartsPros, eBay and OEM sites.",
+    "One-off pricing with a guarantee stands apart from the subscription-heavy field and from JustAnswer's trust problem (1.6 stars, hidden memberships).",
+    "Validation is cheap and fast. A 50-case concierge test costs ~$5-8k and can earn revenue from about day 14, and it produces the first-part-right and visit-avoided data that B2B buyers would pay for.",
+    "There is a credible B2B upside and possible exit. Warranty companies already pay to avoid dispatches (Frontdoor claims ~70% fewer unnecessary visits), and parts retailers and distributors are natural acquirers."
+  ],
+  "key_risks": [
+    "Free substitutes are 'good enough' (FixBot free tier, ChatGPT/Gemini, YouTube), pushing Fix Pass conversion below the ~5-6% of starts the model needs.",
+    "Paid acquisition is structurally unprofitable (LTV:CAC 0.1-0.38), so survival depends entirely on organic SEO and creators, at the same time as search AI answers are likely eroding clicks on symptom queries.",
+    "The parts margin is the profit engine, and it depends on distributors in a consolidating supply chain. Affiliate-only (6-7%) requires ~520k starts a year to break even in the lean case.",
+    "A parts retailer could add photo diagnosis via FixBot Enterprise white-label within ~6-12 months, which would erase the differentiation and the traffic.",
+    "Many appliance faults (control boards, sensors, intermittent faults, connected-appliance failures at 87 per 100 units) can't be seen in photos, and LLMs can invent part numbers. Accuracy may stall below the 70% first-part-right needed for the guarantee to make economic sense.",
+    "Liability for AI-generated advice: one flood, shock or fire incident traced to Fixsmith instructions could end the company. Disclaimers are unlikely to shield personal-injury claims.",
+    "Demand is episodic with no retention flywheel. Brand memory must survive 3-5 years between breakdowns, and the 58% replacement default is reinforced by falling appliance prices.",
+    "Scope creep across consumer app, landlord SaaS, enterprise API, parts marketplace and 3D-print network before any one of them is proven.",
+    "Even success is small. The lean case reaches ~$2.5M revenue and ~$14k net in year 3, and the base case still loses ~$386k in year 3, so the outcome may not justify the founder's time unless B2B works.",
+    "Geography is unresolved. If the founder is UK-based, the addressable market is roughly one-fifth the size, and US parts and affiliate infrastructure may not transfer."
+  ],
+  "kill_criteria": [
+    "Concierge test (50 real washer, dishwasher or dryer cases, technician-reviewed): first-part-right rate below 70%. Stop the consumer product and the guarantee.",
+    "Blind 30-case benchmark against FixBot Free, ChatGPT and homemd: Fixsmith not at least 15 percentage points ahead on correct fault plus correct part number. Stop positioning on accuracy; the product has no edge.",
+    "Smoke test after $1-2k of search spend: fewer than 5% of diagnosis starts (or of landing visitors offered a $19 verified-part match) pre-pay. Treat the consumer app as lead generation only and pivot to landlord or B2B, or stop.",
+    "Google Keyword Planner on 20 brand x symptom seed queries: median CPC above $3, or total symptom-query volume below 500k a month. Paid and SEO demand is too thin or too expensive.",
+    "No written drop-ship terms at 18% or better net margin from at least one distributor (Marcone, Reliable Parts, Encompass) by the end of month 3. Do not build toward the lean plan on affiliate economics alone.",
+    "By month 9: fewer than 10k diagnosis starts a month from SEO and creators, or blended cost per start above $0.50. Stop consumer spend.",
+    "Fewer than 60% of Fix Pass payers, or fewer than 10% of all starts, buy the part through Fixsmith links during the concierge test and the first 3 months.",
+    "Right-Part Guarantee payouts above 20% of Fix Pass revenue for two consecutive months.",
+    "Fewer than 3 of 10 self-managing landlords (3-25 units) agree to a paid pilot at $29/mo. Drop the landlord segment.",
+    "Any safety incident (shock, fire, gas, flood) causally linked to Fixsmith instructions. Halt that repair category immediately pending counsel and insurer review. If two occur in 12 months, stop guided repairs altogether.",
+    "Founder interviews: fewer than 40% of 20 recent appliance-failure owners bought a wrong or unneeded part. The core 'right part first time' pain is not real enough."
+  ],
+  "assumptions_to_validate": [
+    {
+      "assumption": "Photos plus model number plus description give an accurate enough diagnosis and part match for out-of-warranty washers, dishwashers and dryers.",
+      "cheapest_test": "Concierge test: founder plus a contract technician ($40-60/hr, 8-15 minutes a case, ~$1.3k total) handle 50 real cases from r/appliancerepair, local Facebook groups and friends, then confirm outcomes 7-14 days later.",
+      "success_threshold": "At least 70% first-part-right confirmed by the user after the repair; at least 80% of cases have a readable model number."
+    },
+    {
+      "assumption": "Fixsmith is materially better than free alternatives on appliance cases.",
+      "cheapest_test": "Blind benchmark: run 30 of the concierge cases through FixBot Free, ChatGPT, homemd and the Fixsmith prototype, with a technician scoring correct fault plus exact part number.",
+      "success_threshold": "Fixsmith at least 15 percentage points ahead of the best free tool on correct fault plus part number."
+    },
+    {
+      "assumption": "Users will pay a one-off fee for a verified part match and guarantee rather than use free tools.",
+      "cheapest_test": "Landing page plus $1-2k of Google search ads on brand x symptom queries, offering a $14.99 Fix Pass and a $19 technician-verified match, with a $39-49 video tier alongside.",
+      "success_threshold": "At least 5% of diagnosis starts pre-pay at $14.99 or more; cost per paid customer under $40 in the test."
+    },
+    {
+      "assumption": "Search demand is large and cheap enough at the moment of breakage.",
+      "cheapest_test": "Google Keyword Planner and Google Trends pull for 20 seed queries (brand x not draining, won't start, error code, not spinning, not heating), 1-2 days.",
+      "success_threshold": "More than 500k monthly searches across the query set, with median CPC below $2."
+    },
+    {
+      "assumption": "A distributor will drop-ship OEM parts at a margin that makes parts the profit engine.",
+      "cheapest_test": "Email and call partnership teams at Marcone, Reliable Parts and Encompass, plus the PartSelect and RepairClinic affiliate programs, requesting written terms and data-feed access.",
+      "success_threshold": "At least one written drop-ship offer at 18% or better net margin with a product data feed, and affiliate approval from at least 2 retailers at 6% or better."
+    },
+    {
+      "assumption": "Diagnosed users will actually buy the part through Fixsmith and complete the DIY repair.",
+      "cheapest_test": "Track the concierge cohort: tagged affiliate links plus a follow-up survey at day 14.",
+      "success_threshold": "At least 60% of payers buy through Fixsmith links, and at least 25% of all diagnosed users report a successful self-repair."
+    },
+    {
+      "assumption": "Low-cost organic channels (fault-code SEO pages, repair YouTubers) can deliver starts at under $0.50 each.",
+      "cheapest_test": "Publish 50 model and fault-code pages, and pitch 10 appliance-repair YouTubers on a 30% revenue share; measure over 90 days.",
+      "success_threshold": "At least 2k starts a month by day 90, trending to 10k a month by month 9, at under $0.50 per start."
+    },
+    {
+      "assumption": "Small landlords will pay a subscription for tenant photo triage.",
+      "cheapest_test": "10 discovery calls with self-managing landlords from r/Landlord and BiggerPockets, closing on a paid 3-month pilot at $29/mo.",
+      "success_threshold": "At least 3 of 10 sign a paid pilot; at least 1 documented avoided technician visit per pilot within 90 days."
+    }
+  ],
+  "profitability": {
+    "revenue_model": "Free AI quick diagnosis that earns through parts links. A $14.99 one-off Fix Pass (verified part, cross-retailer cheapest source, guided repair, technician chat, Right-Part Guarantee that refunds the Pass plus up to $10 shipping, never the part). Parts revenue, starting with affiliate links (6-7%) and moving to drop-ship (~20% margin) once a distributor deal exists. Landlord plan at $29/mo for up to 20 units. Enterprise triage pilots (about $5 per case plus $25 per avoided dispatch) only after accuracy data exists. 3D printing kept as a partner feature at most.",
+    "gross_margin_estimate": "Estimates by line: Fix Pass ~52% ($7.84 on $14.99 after fees, inference, technician escalation and guarantee); affiliate ~90%; drop-ship parts ~14%; landlord SaaS ~75%. Blended margin is ~41-61% in year 1 while parts volume is small, and falls to ~19-21% once drop-shipped parts are booked at full sale value. Gross profit per started diagnosis is ~$0.77 (affiliate only) to ~$1.31 (70% drop-ship).",
+    "ltv_to_cac_estimate": "Consumer 3-year LTV is ~$14.50-18.40 (1.3 repairs). LTV:CAC is 0.12-0.38 on Google search ads and ~0.1-0.14 on Apple Search Ads, so paid channels never pay back. SEO is ~2.1-4.6, repair creators ~2.4-3.7, and founder-led Reddit has near-zero cash cost but doesn't scale. Landlord LTV is ~$435-725 against $150-300 CAC, giving 1.5-4.8 with 7-14 month payback. All are estimates pending real data.",
+    "months_to_break_even_estimate": "Lean bootstrap (founder codes plus contractors, ~85% organic traffic): ~34-36 months. Optimistic: ~28-30 months. Base (team of 8 by year 3): ~42-48 months. Conservative (no distributor deal, 3.5% conversion): never; ~$1.1M cumulative loss by year 3.",
+    "startup_capital_needed_usd": "$5-8k for the 6-week concierge test, which is the only spend to commit now. $15-30k for an MVP if the founder codes ($60-120k outsourced). ~$300k total for the lean path to break-even. ~$1.3-1.5M for the base plan, justified only after at least 70% first-part-right is proven and a B2B pilot is paid."
+  }
+}
