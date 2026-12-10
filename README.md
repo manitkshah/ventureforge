@@ -18,7 +18,7 @@ a scorecard**, a go-to-market strategy and a 30/60/90-day plan.
 
 Every claim is meant to be sourced, every estimate shows its math, and the verdict is allowed to be "no".
 
-[![Watch the 2-minute demo](docs/media/demo-poster.jpg)] https://github.com/user-attachments/assets/2cef86ce-b538-4e1d-80ef-fa00a0e8bdfa
+[![Watch the 2-minute demo](docs/media/demo-poster.jpg)https://github.com/user-attachments/assets/2cef86ce-b538-4e1d-80ef-fa00a0e8bdfa] 
 
 ## At a glance
 
