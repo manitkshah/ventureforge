@@ -34,18 +34,24 @@ Anthropic's side and VentureForge hosts no tool execution.
 | `llm.py` | One stage = one streamed request with adaptive thinking, effort, web tools, prompt caching and server-side refusal fallbacks; resumes `pause_turn`; collects text, sources and usage |
 | `report.py` | Assembles the Markdown report (verdict first), writes per-stage files and `scorecard.json`, and loads a saved run for `--resume` |
 | `ideate.py` | Ideation: an opportunity scan with web search, then a structured list of scored ideas |
-| `cli.py` | Typer CLI: `research`, `ideate`, `stages`, `doctor` |
+| `evals/checks.py` | Deterministic report checks: coverage, arithmetic, citation density, specificity, actionability |
+| `evals/grader.py` | Model grader: rubric scores and a citation audit that fetches sources |
+| `evals/benchmark.py` | Runs the 12 benchmark cases (resumable, budget-capped), summarizes, and compares two runs |
+| `cli.py` | Typer CLI: `research`, `ideate`, `cost`, `eval`, `stages`, `doctor` |
 
 ## Key design choices
 
-- **Context passing.** Each stage receives the original idea, the founder context and the full
-  output of the stages it depends on, wrapped in tags. Later stages build on, and can challenge,
-  earlier ones.
+- **Context passing.** Each stage receives the original idea, the founder context and the output
+  of the stages it depends on, wrapped in tags. Web-searching stages get a short brief of each
+  earlier stage; the verdict gets them in full ([D10](decisions.md)). Later stages build on, and can
+  challenge, earlier ones.
 - **Depth presets** map to per-stage search budgets (4 / 8 / 15 before weighting) and effort
   levels (medium / high / xhigh).
 - **Reliability.** SDK retries handle transient errors; stage failures are isolated and reported;
   auth and billing errors stop the run; every finished stage is persisted for `--resume`.
-- **Cost accounting.** Usage from every response (input, cached input, output, searches) is summed
-  and priced with a small table in `llm.py`.
+- **Cost accounting.** Usage from every response (uncached input, cache writes, cache reads,
+  output, searches) is summed per stage and priced with a small table in `llm.py`, including each
+  model's cache-read rate. `scorecard.json` keeps the per-stage numbers and cache hit rate, and
+  `vforge cost FOLDER` prints them.
 
 See [decisions.md](decisions.md) for why it's built this way.

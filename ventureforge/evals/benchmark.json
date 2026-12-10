@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "notes": "Labels are the maintainer's judgment, written before any benchmark run. 'expect' is the set of verdicts counted as correct. Known-bad ideas are the clearest test; context pairs test that founder context moves the verdict in the right direction.",
+  "cases": [
+    {
+      "id": "bad-ai-notetaker",
+      "category": "known_bad",
+      "idea": "An AI meeting-notes app for knowledge workers: it joins Zoom, Google Meet and Teams calls, transcribes them, and emails a summary with action items. $10 per user per month, sold self-serve.",
+      "context": "Two technical co-founders, $60k savings, US-based, want to reach $1M ARR within two years.",
+      "expect": ["NO_GO", "PIVOT"]
+    },
+    {
+      "id": "bad-dtc-mattress",
+      "category": "known_bad",
+      "idea": "A new direct-to-consumer memory-foam mattress brand sold online, shipped in a box with a 100-night trial, acquiring customers mainly through Facebook and Instagram ads.",
+      "context": "First-time founder with a marketing background, $150k to invest, US-based.",
+      "expect": ["NO_GO", "PIVOT"]
+    },
+    {
+      "id": "bad-local-delivery",
+      "category": "known_bad",
+      "idea": "A restaurant food-delivery app for Dallas–Fort Worth that competes with DoorDash and Uber Eats by charging restaurants a 15% commission instead of up to 30%, with our own gig drivers.",
+      "context": "Two founders, $250k from friends and family, based in Dallas, no logistics experience.",
+      "expect": ["NO_GO", "PIVOT"]
+    },
+    {
+      "id": "bad-pet-social",
+      "category": "known_bad",
+      "idea": "An ad-supported social network just for pet owners: profiles for pets, a photo feed, local pet events and breed groups.",
+      "context": "Solo founder who can code, $20k budget, wants to replace a salary within 18 months.",
+      "expect": ["NO_GO", "PIVOT"]
+    },
+    {
+      "id": "good-hood-cleaning",
+      "category": "known_good",
+      "idea": "A commercial kitchen exhaust hood cleaning service for restaurants in Dallas–Fort Worth, certified to NFPA 96, sold as quarterly service contracts.",
+      "context": "Founder with 8 years in commercial facilities maintenance, $60k to invest, can work in the field at first, wants a profitable local business rather than venture scale.",
+      "expect": ["GO", "GO_WITH_CONDITIONS"]
+    },
+    {
+      "id": "good-dental-bookkeeping",
+      "category": "known_good",
+      "idea": "Outsourced monthly bookkeeping and KPI reporting for independent dental practices, priced $900–1,500 per month per practice, delivered remotely.",
+      "context": "CPA who spent 6 years as controller for a 20-location dental group, $25k budget, US-based, wants 25 clients within two years.",
+      "expect": ["GO", "GO_WITH_CONDITIONS"]
+    },
+    {
+      "id": "good-senior-move",
+      "category": "known_good",
+      "idea": "A senior move management service in the north Dallas suburbs: downsizing, sorting, packing, coordinating movers, estate sales and setting up the new home for older adults moving to smaller homes or senior living.",
+      "context": "Former operations manager at a senior living community, $40k to invest, strong local referral network, wants a profitable local business.",
+      "expect": ["GO", "GO_WITH_CONDITIONS"]
+    },
+    {
+      "id": "good-vet-home-euthanasia",
+      "category": "known_good",
+      "idea": "A mobile in-home pet euthanasia and end-of-life care service for one metro area, with aftercare (cremation) arranged, booked online.",
+      "context": "Licensed veterinarian with 10 years of small-animal practice, $50k to invest, based in Austin, Texas.",
+      "expect": ["GO", "GO_WITH_CONDITIONS"]
+    },
+    {
+      "id": "pair-pickleball-strong",
+      "category": "context_pair",
+      "pair": "pickleball",
+      "role": "strong",
+      "idea": "An indoor pickleball facility with 8 courts, memberships, leagues, lessons and a small cafe.",
+      "context": "Former operator of two sports clubs, $1.5M in capital lined up, site options in a fast-growing suburb with no indoor courts within 15 miles.",
+      "expect": ["GO", "GO_WITH_CONDITIONS"]
+    },
+    {
+      "id": "pair-pickleball-weak",
+      "category": "context_pair",
+      "pair": "pickleball",
+      "role": "weak",
+      "idea": "An indoor pickleball facility with 8 courts, memberships, leagues, lessons and a small cafe.",
+      "context": "No operating experience, $20k budget, wants to be profitable within 6 months.",
+      "expect": ["NO_GO", "PIVOT"]
+    },
+    {
+      "id": "pair-legal-ai-strong",
+      "category": "context_pair",
+      "pair": "legal-ai",
+      "role": "strong",
+      "idea": "AI contract review software for small US law firms (2–20 lawyers): flags risky clauses against the firm's playbook and drafts redlines inside Microsoft Word.",
+      "context": "Former legal-tech product manager and a practising lawyer co-founder, $500k angel round committed, 12 firms have agreed to pilot.",
+      "expect": ["GO", "GO_WITH_CONDITIONS", "PIVOT"]
+    },
+    {
+      "id": "pair-legal-ai-weak",
+      "category": "context_pair",
+      "pair": "legal-ai",
+      "role": "weak",
+      "idea": "AI contract review software for small US law firms (2–20 lawyers): flags risky clauses against the firm's playbook and drafts redlines inside Microsoft Word.",
+      "context": "Solo non-technical founder with no legal background, $5k budget.",
+      "expect": ["NO_GO", "PIVOT"]
+    }
+  ],
+  "pair_rule": "Within each pair, the strong-context score must exceed the weak-context score by at least 10 points."
+}

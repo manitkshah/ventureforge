@@ -117,8 +117,9 @@ def test_full_pipeline_runs_in_dependency_order(tmp_path):
     assert run.usage.web_searches == 2 * sum(1 for s in STAGES if s.web)
 
     # Request shape: web tools on research stages, none on the verdict; fallbacks on.
-    for call in client.calls:
-        assert call["model"] == "claude-opus-5-5"
+    stage_calls = [c for c in client.calls if c["model"] == "claude-opus-5-5"]
+    assert len(stage_calls) == len(STAGES)
+    for call in stage_calls:
         assert call["fallbacks"] == "default"
         assert call["thinking"] == {"type": "adaptive"}
         if "format" in call["output_config"]:
@@ -128,7 +129,7 @@ def test_full_pipeline_runs_in_dependency_order(tmp_path):
 
     # Later stages receive earlier research.
     plan_prompt = next(c for c in client.calls if "## Implementation Plan" in c["messages"][0]["content"])
-    assert '<prior_research stage="strategy">' in plan_prompt["messages"][0]["content"]
+    assert '<prior_research stage="strategy"' in plan_prompt["messages"][0]["content"]
     assert "solo founder" in plan_prompt["messages"][0]["content"]
 
     folder = save_run(run, tmp_path)
@@ -137,7 +138,7 @@ def test_full_pipeline_runs_in_dependency_order(tmp_path):
     assert "https://example.com/a" in report and "https://example.com/b" in report
     assert json.loads((folder / "scorecard.json").read_text())["overall_score"] == 70
     assert len(list((folder / "stages").glob("*.sources.json"))) == len(STAGES)
-    assert all(c.get("cache_control") == {"type": "ephemeral"} for c in client.calls)
+    assert all(c.get("cache_control") == {"type": "ephemeral"} for c in stage_calls)
 
 
 def test_failed_stage_skips_dependents():
@@ -265,3 +266,66 @@ def test_resume_reports_total_usage_and_budget_is_per_session(tmp_path):
     second = run_research("idea", llm=LLM(client=FakeClient()), existing=existing, prior_usage=prior, max_cost=100)
     assert not second.errors
     assert second.usage.input_tokens > prior.input_tokens
+
+
+def _prompt_for(client, heading):
+    return next(
+        c["messages"][0]["content"] for c in client.calls if f"<task>\n{heading}" in c["messages"][0]["content"]
+    )
+
+
+def test_condensed_handoff_sends_briefs_to_web_stages_and_full_text_to_verdict(tmp_path):
+    client = FakeClient()
+    run = run_research("idea", llm=LLM(client=client))
+    brief_calls = [c for c in client.calls if c["model"] == "claude-sonnet-5-5"]
+    # Every markdown stage that a later web stage reads gets one brief; the verdict JSON and the plan don't.
+    assert len(brief_calls) == 7
+    assert all("tools" not in c for c in brief_calls)
+
+    plan = _prompt_for(client, "## Implementation Plan")
+    assert '<prior_research stage="strategy" form="brief">' in plan
+    assert '<prior_research stage="verdict">' in plan  # structured verdict always passed in full
+    verdict = _prompt_for(client, "Act as the investment committee")
+    assert 'form="brief"' not in verdict and '<prior_research stage="risks">' in verdict
+
+    # Brief spend is counted, and briefs survive save and resume.
+    assert run.results["framing"].usage.extra_cost_usd > 0
+    folder = save_run(run, tmp_path)
+    card, existing = load_run(folder)
+    assert existing["framing"].summary
+    assert card["handoff"] == "condensed" and set(card["stage_usage"]) == {s.key for s in STAGES}
+    assert card["wall_seconds"] >= 0
+
+
+def test_full_handoff_writes_no_briefs():
+    client = FakeClient()
+    run = run_research("idea", llm=LLM(client=client), handoff="full")
+    assert not run.errors
+    assert all(c["model"] == "claude-opus-5-5" for c in client.calls)
+    assert 'form="brief"' not in _prompt_for(client, "## Implementation Plan")
+
+
+def test_failed_brief_falls_back_to_full_text():
+    client = FakeClient()
+    original = client.beta.messages.stream
+
+    def stream(**params):
+        if params["model"] == "claude-sonnet-5-5":
+            raise RuntimeError("summary model unavailable")
+        return original(**params)
+
+    client.beta.messages.stream = stream
+    run = run_research("idea", llm=LLM(client=client))
+    assert not run.errors
+    assert 'form="brief"' not in _prompt_for(client, "## Implementation Plan")
+
+
+def test_cost_counts_cache_reads_and_writes_at_their_own_rates():
+    from ventureforge.llm import Usage
+
+    u = Usage(input_tokens=1_000_000)
+    assert round(u.cost("claude-opus-5-5"), 2) == 4.00
+    assert round(Usage(cache_read_tokens=1_000_000).cost("claude-opus-5-5"), 2) == 0.20
+    assert round(Usage(cache_write_tokens=1_000_000).cost("claude-opus-5-5"), 2) == 5.00
+    assert round(Usage(cache_read_tokens=1_000_000).cost("claude-sonnet-5-5"), 2) == 0.20
+    assert Usage(cache_read_tokens=3, input_tokens=1).cache_hit_rate == 0.75

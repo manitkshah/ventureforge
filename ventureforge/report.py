@@ -158,6 +158,8 @@ def save_run(run: ResearchRun, out_dir: Path, folder: Path | None = None) -> Pat
             (folder / "stages" / f"{i:02d}-{s.key}.sources.json").write_text(
                 json.dumps(r.sources, indent=2), encoding="utf-8"
             )
+            if r.summary:
+                (folder / "stages" / f"{i:02d}-{s.key}.brief.md").write_text(r.summary, encoding="utf-8")
     usage = run.usage
     summary = {
         "idea": run.idea,
@@ -166,15 +168,11 @@ def save_run(run: ResearchRun, out_dir: Path, folder: Path | None = None) -> Pat
         "depth": run.depth,
         "overall_score": run.overall_score,
         "verdict": run.verdict,
+        "handoff": run.handoff,
+        "wall_seconds": round(run.wall_seconds, 1),
         "errors": run.errors,
-        "usage": {
-            "input_tokens": usage.input_tokens,
-            "output_tokens": usage.output_tokens,
-            "cache_read_tokens": usage.cache_read_tokens,
-            "web_searches": usage.web_searches,
-            "web_fetches": usage.web_fetches,
-            "estimated_cost_usd": round(usage.cost(run.model), 2),
-        },
+        "usage": usage.to_dict(run.model),
+        "stage_usage": {s.key: run.stage_usage[s.key] for s in STAGES if s.key in run.stage_usage},
     }
     (folder / "scorecard.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     return folder
@@ -191,23 +189,23 @@ def load_run(folder: Path) -> tuple[dict, dict[str, StageResult]]:
         base = folder / "stages" / f"{i:02d}-{s.key}"
         src_file = base.with_name(base.name + ".sources.json")
         sources = json.loads(src_file.read_text(encoding="utf-8")) if src_file.exists() else []
+        brief_file = base.with_name(base.name + ".brief.md")
+        summary = brief_file.read_text(encoding="utf-8") if brief_file.exists() else None
         if s.structured and base.with_suffix(".json").exists():
             data = json.loads(base.with_suffix(".json").read_text(encoding="utf-8"))
             results[s.key] = StageResult(text=json.dumps(data), sources=sources, data=data)
         elif not s.structured and base.with_suffix(".md").exists():
             text = base.with_suffix(".md").read_text(encoding="utf-8")
             if text.strip():
-                results[s.key] = StageResult(text=text, sources=sources)
+                results[s.key] = StageResult(text=text, sources=sources, summary=summary)
     return card, results
 
 
 def prior_usage(card: dict) -> Usage:
     """Usage recorded in a saved scorecard, so a resumed run reports its total spend."""
-    u = card.get("usage") or {}
-    return Usage(
-        input_tokens=u.get("input_tokens", 0),
-        output_tokens=u.get("output_tokens", 0),
-        cache_read_tokens=u.get("cache_read_tokens", 0),
-        web_searches=u.get("web_searches", 0),
-        web_fetches=u.get("web_fetches", 0),
-    )
+    usage = Usage.from_dict(card.get("usage") or {})
+    # Scorecards before v0.3 have no extra_cost_usd; keep their recorded total so resumes add up.
+    recorded = (card.get("usage") or {}).get("estimated_cost_usd")
+    if recorded is not None and card.get("model"):
+        usage.extra_cost_usd += max(0.0, recorded - usage.cost(card["model"]))
+    return usage
