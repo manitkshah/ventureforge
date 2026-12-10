@@ -8,11 +8,23 @@
 ![Powered by Claude](https://img.shields.io/badge/powered%20by-Claude-D97757)
 
 VentureForge is an open-source AI research agent that does the diligence a good venture analyst
-would do on a business idea. It sizes the market, tears down competitors, looks for real demand
-signals, models unit economics, maps risks, and gives a **GO / PIVOT / NO-GO verdict with a
-scorecard**. Then it writes the go-to-market strategy and a 30/60/90-day plan to act on.
+would do on a business idea. It sizes the market, tears down competitors, looks for demand
+signals, models unit economics and maps risks. Then it gives a **GO / PIVOT / NO-GO verdict with
+a scorecard**, a go-to-market strategy and a 30/60/90-day plan.
 
 Every claim is meant to be sourced, every estimate shows its math, and the verdict is allowed to be "no".
+
+## At a glance
+
+| | |
+|---|---|
+| **Problem** | Validating an idea takes days of scattered research, so most founders skip it or ask a chatbot that returns confident, unsourced answers. |
+| **User** | First-time founders about to commit savings or quit a job (primary). Side-project founders, corporate PMs and angel reviewers (secondary). |
+| **Solution** | A 9-stage pipeline with live web research that ends in a scored verdict, kill criteria and a plan. |
+| **Status** | v0.2 beta. CLI, CI on Python 3.10-3.13, offline test suite. |
+| **First real run** | [Fixsmith](examples/README.md): **PIVOT, 39/100**. It found a direct competitor launched a year earlier, showed that paid acquisition never pays back, and proposed a narrower wedge with a $5-8k validation test. |
+| **Honest gap** | Cost and speed targets are not met yet: $16.89 and ~28 min, against targets of ≤ $10 and ≤ 15 min. That's the top item in [v0.3 scope](#scope). |
+| **Product docs** | [PRD](docs/prd.md) · [Decision log](docs/decisions.md) · [Evaluation plan](docs/evaluation.md) · [Architecture](docs/architecture.md) · [Roadmap](docs/roadmap.md) |
 
 ```console
 $ vforge research "AI bookkeeping for independent restaurants" \
@@ -27,27 +39,34 @@ $ vforge research "AI bookkeeping for independent restaurants" \
 ╰──────────────────────────────────────────────────────────────╯
 Report: reports/2026-12-09-ai-bookkeeping-for-independent-restaurants/report.md
 ```
-<sub>Illustrative output. **See a real, full report: [Fixsmith, an AI home-repair assistant](examples/README.md) (verdict: PIVOT, 39/100).**</sub>
+<sub>Illustrative output. **For a real, full report, see [Fixsmith, an AI home-repair assistant](examples/README.md) (verdict: PIVOT, 39/100).**</sub>
 
-## Why VentureForge
+## The problem
 
-Most ideas fail for reasons that were knowable up front: the market is too small, a well-funded
-competitor already owns it, or customers won't pay enough to cover the cost of acquiring them.
-Finding that out normally takes days of scattered research, so most people skip it. Asking a
-general chatbot gets you confident, unsourced, generic answers.
+Most ideas fail for reasons that could have been found up front: the market is too small, a
+well-funded competitor already owns it, or customers won't pay enough to cover the cost of
+acquiring them. Finding that out normally takes days, so most people skip it. The cost of skipping
+it is lopsided: a few hours of honest research against months of a founder's time and savings.
 
-VentureForge is built around five product principles:
+| Persona | What they need | What they use today |
+|---|---|---|
+| **First-time founder** (primary) | Investor-grade diligence and a plan before committing savings | Expensive consultants, or templates with no data |
+| **Side-project founder** | A fast, honest "is this worth my weekends?" | Gut feel, a chatbot thread |
+| **Corporate PM / innovator** | A consistent, comparable screen across many opportunities | Weeks of analyst time per opportunity |
+| **Angel / accelerator reviewer** | A skeptical first pass that surfaces the questions to ask | Decks that only tell one side |
 
-- **Evidence over eloquence.** Live web research on every stage, inline citations, and a list of
-  every source consulted.
+## Product principles
+
+- **Evidence over eloquence.** Live web research on every research stage, inline citations, and a
+  list of every source consulted.
 - **Honest by design.** A skeptical analyst persona, an explicit NO-GO option, and kill criteria
   that tell you when to stop.
 - **Ends in action.** Assumptions to validate with pass/fail thresholds, the cheapest test for
   each, and a week-by-week plan.
-- **Context matters.** Your budget, skills and location change the verdict, because the same idea
-  can be right for one founder and wrong for another.
-- **Predictable cost.** Budget caps, cost reporting on every run, and resumable runs, so a
-  failure never wastes money.
+- **Context matters.** Budget, skills and location change the verdict. The same idea can be right
+  for one founder and wrong for another.
+- **Predictable cost.** Budget caps, cost reporting on every run, and resumable runs, so a failure
+  never wastes money.
 
 ## What you get
 
@@ -58,13 +77,75 @@ VentureForge is built around five product principles:
 | 3 | **Competitive Landscape** | 8-15 named competitors, pricing table, review mining, white space, incumbent response |
 | 4 | **Customer & Demand Signals** | Where customers complain, search and spend signals, personas, interview script |
 | 5 | **Business Model & Unit Economics** | Pricing, CAC / LTV / payback, 3-year scenarios, break-even, sensitivity |
-| 6 | **Risks & Regulatory** | Compliance requirements, risk register, look-alike failures and why |
+| 6 | **Risks & Regulatory** | Compliance requirements, risk register, failed look-alikes and why they failed |
 | 7 | **Viability Verdict** | GO / GO with conditions / PIVOT / NO-GO, 10-dimension scorecard, weighted 0-100 score |
 | 8 | **Strategy & Go-to-Market** | Positioning, wedge, pricing, top 3 channels, first 100 customers, moat |
 | 9 | **Implementation Plan** | Validation sprint, MVP scope and stack, 30/60/90-day plan, budget, KPIs, decision gates |
 
-There's also an **ideation mode**: point it at a space you know and it scans for opportunities,
-proposes ideas, pre-screens them, and can hand the best ones to the full pipeline.
+**Ideation mode** scans a space you know, proposes ideas, pre-screens them, and can pass the best
+ones to the full pipeline.
+
+## Scope
+
+**Shipped in v0.2**
+- 9-stage research pipeline with parallel stages, structured verdict and weighted scorecard
+- Ideation mode with hand-off to full research
+- Cost controls: depth presets, `--max-cost`, prompt caching, per-run cost reporting
+- Reliability: fail fast on billing errors, `--resume`, safe Ctrl-C, `vforge doctor`
+
+**v0.3: make quality measurable and cost predictable**
+
+| Item | Why it's in | Done when |
+|---|---|---|
+| **Evaluation harness** on a fixed set of 12 benchmark ideas ([plan](docs/evaluation.md)) | Prompt and model changes are judged anecdotally today | Baseline scores published in this README; every prompt PR includes a benchmark diff |
+| **Cut cost per run**: condensed stage summaries instead of full text, measured cache savings | First full run used 3.3M input tokens ($16.89) | Median `standard` run ≤ $10 on the benchmark set |
+| **`vforge compare`**: rank several researched ideas side by side | The real decision is usually "which idea", not "this idea" | Ranked table across 2+ reports, re-weightable |
+| **Publish to PyPI** | One-line install widens who can try it | `pipx install ventureforge` works |
+
+**Out of scope**
+- Replacing customer conversations. VentureForge tells you who to talk to and what to ask.
+- Legal, tax or investment advice, or recommendations on third-party companies.
+- A hosted web app with accounts and billing (in [Later](docs/roadmap.md#later)).
+- Automated outreach to customers on the user's behalf.
+
+## Success metrics: targets vs. actuals
+
+| Type | Metric | Target | Actual (v0.2) |
+|---|---|---|---|
+| **North star** | Share of runs where the user takes a next step the report recommended | Tracked through user interviews | Not yet measured |
+| Quality | Average score on the [evaluation rubric](docs/evaluation.md) | ≥ 4 / 5 | Not yet measured (v0.3) |
+| Quality | Factual claims with a working, relevant citation | ≥ 90% | Not yet measured (v0.3) |
+| Quality | Verdict matches label on known-good / known-bad ideas | ≥ 10 of 12 | Not yet measured (v0.3) |
+| Reliability | Runs completing all 9 stages, excluding user billing errors | ≥ 95% | 1 of 1 (via `--resume`) |
+| Cost | Median cost of a `standard` run | ≤ $10 | **$16.89** ❌ |
+| Speed | Median time of a `standard` run | ≤ 15 min | **~28 min** ❌ |
+
+Actuals are published even when they miss the target. A metric you only report when it's green
+isn't a metric.
+
+## Key decisions
+
+Full reasoning and alternatives are in the [decision log](docs/decisions.md).
+
+- **A fixed, staged pipeline instead of a free-roaming agent** (D1). It guarantees coverage and
+  predictable cost, and every stage can be inspected and edited. The trade-off is less
+  flexibility for unusual ideas.
+- **The model writes structured scores; code computes the verdict score** (D3). This keeps verdicts
+  consistent and comparable, and lets users re-weight what matters to them.
+- **The verdict stage has no web access** (D4). The judgment can only use evidence the reader can see.
+- **Fail fast and resume** (D8). This came straight from dogfooding (see below).
+- **Local CLI before a web app** (D7). It's the fastest path to real usage, with no accounts or hosting, and ideas stay on the user's machine.
+
+## What dogfooding changed
+
+The first live run is the reason v0.2 exists ([details](docs/prd.md#8-learnings-from-dogfooding)):
+
+- **It ran out of API credit after 2 of 9 stages, then tried two more.** → Shipped fail-fast on
+  billing errors and `--resume`. A later stop at 8 of 9 cost $0.65 to finish instead of ~$16 to re-run.
+- **Input tokens were ~96% of tokens in the first three stages**, because search results and fetched
+  pages are read into context.
+  → Enabled prompt caching, added `--max-cost`, and set condensed stage summaries as the next lever.
+- **My pre-launch cost estimate ($8-12) was wrong.** → The README now quotes only measured numbers.
 
 ## Quick start
 
@@ -147,17 +228,6 @@ Each stage is one streamed request to Claude with Anthropic's server-side web se
 adaptive thinking and prompt caching. Stages whose inputs are ready run in parallel, and each
 receives the research it depends on. The verdict is schema-validated JSON, and the 0-100 score is
 a weighted average computed in code, so it's consistent and you can re-weight it.
-
-## Documentation
-
-| Doc | What's in it |
-|---|---|
-| [Product requirements](docs/prd.md) | Problem, personas, jobs to be done, goals and non-goals, requirements, success metrics, risks, dogfooding learnings |
-| [Decision log](docs/decisions.md) | Key product and technical decisions, alternatives and trade-offs |
-| [Architecture](docs/architecture.md) | Modules, data flow, reliability and cost design |
-| [Evaluation plan](docs/evaluation.md) | How report quality is measured and protected from regressions |
-| [Roadmap](docs/roadmap.md) | Now / Next / Later |
-| [Changelog](CHANGELOG.md) | Release history |
 
 ## Customize it
 
