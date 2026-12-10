@@ -21,9 +21,9 @@ Every claim is meant to be sourced, every estimate shows its math, and the verdi
 | **Problem** | Validating an idea takes days of scattered research, so most founders skip it or ask a chatbot that returns confident, unsourced answers. |
 | **User** | First-time founders about to commit savings or quit a job (primary). Side-project founders, corporate PMs and angel reviewers (secondary). |
 | **Solution** | A 9-stage pipeline with live web research that ends in a scored verdict, kill criteria and a plan. |
-| **Status** | v0.2 beta. CLI, CI on Python 3.10-3.13, offline test suite. |
+| **Status** | v0.3 beta. CLI, CI on Python 3.10-3.13, offline test suite, [evaluation harness](docs/evaluation.md). |
 | **First real run** | [Fixsmith](examples/README.md): **PIVOT, 39/100**. It found a direct competitor launched a year earlier, showed that paid acquisition never pays back, and proposed a narrower wedge with a $5-8k validation test. |
-| **Honest gap** | Cost and speed targets are not met yet: $16.89 and ~28 min, against targets of ≤ $10 and ≤ 15 min. That's the top item in [v0.3 scope](#scope). |
+| **Honest gaps** | The first run cost $16.89 and took ~28 min, against targets of ≤ $10 and ≤ 15 min; v0.3 found why ([below](#what-dogfooding-changed)). The first evaluation found that only 21% of research figures cite a source next to the number. |
 | **Product docs** | [PRD](docs/prd.md) · [Decision log](docs/decisions.md) · [Evaluation plan](docs/evaluation.md) · [Architecture](docs/architecture.md) · [Roadmap](docs/roadmap.md) |
 
 ```console
@@ -87,19 +87,21 @@ ones to the full pipeline.
 
 ## Scope
 
-**Shipped in v0.2**
-- 9-stage research pipeline with parallel stages, structured verdict and weighted scorecard
-- Ideation mode with hand-off to full research
-- Cost controls: depth presets, `--max-cost`, prompt caching, per-run cost reporting
-- Reliability: fail fast on billing errors, `--resume`, safe Ctrl-C, `vforge doctor`
+**Shipped**
+- v0.2: 9-stage pipeline with parallel stages, structured verdict and weighted scorecard; ideation
+  mode; cost controls (depth presets, `--max-cost`, prompt caching); fail fast, `--resume`, `vforge doctor`
+- v0.3: [evaluation harness](docs/evaluation.md) (`vforge eval`: free offline checks, model
+  grading, a 12-case labeled benchmark and a regression gate); condensed hand-offs between stages;
+  per-stage cost and cache hit rate (`vforge cost`); corrected cost accounting
 
-**v0.3: make quality measurable and cost predictable**
+**v0.4: publish the numbers, then act on them**
 
 | Item | Why it's in | Done when |
 |---|---|---|
-| **Evaluation harness** on a fixed set of 12 benchmark ideas ([plan](docs/evaluation.md)) | Prompt and model changes are judged anecdotally today | Baseline scores published in this README; every prompt PR includes a benchmark diff |
-| **Cut cost per run**: condensed stage summaries instead of full text, measured cache savings | First full run used 3.3M input tokens ($16.89) | Median `standard` run ≤ $10 on the benchmark set |
-| **`vforge compare`**: rank several researched ideas side by side | The real decision is usually "which idea", not "this idea" | Ranked table across 2+ reports, re-weightable |
+| **Run the baseline benchmark** | Three quality rows below still say "not yet measured" | `summary.md` published here; every prompt PR includes a `vforge eval compare` result |
+| **Confirm a run ≤ $10** | Fixsmith read only ~1% of its input from cache; v0.2 caching and v0.3 hand-offs should fix most of it | Median `standard` run ≤ $10 on the benchmark |
+| **Citation on every figure** | Only 21% of research figures cite next to the number | ≥ 60% cited, ≥ 90% cited or labeled, with no rubric regression |
+| **`vforge compare-ideas`**: rank several researched ideas | The real decision is usually "which idea", not "this idea" | Ranked table across 2+ reports, re-weightable |
 | **Publish to PyPI** | One-line install widens who can try it | `pipx install ventureforge` works |
 
 **Out of scope**
@@ -110,15 +112,18 @@ ones to the full pipeline.
 
 ## Success metrics: targets vs. actuals
 
-| Type | Metric | Target | Actual (v0.2) |
+| Type | Metric | Target | Actual |
 |---|---|---|---|
 | **North star** | Share of runs where the user takes a next step the report recommended | Tracked through user interviews | Not yet measured |
-| Quality | Average score on the [evaluation rubric](docs/evaluation.md) | ≥ 4 / 5 | Not yet measured (v0.3) |
-| Quality | Factual claims with a working, relevant citation | ≥ 90% | Not yet measured (v0.3) |
-| Quality | Verdict matches label on known-good / known-bad ideas | ≥ 10 of 12 | Not yet measured (v0.3) |
+| Quality | Verdict matches label on the [12-case benchmark](docs/evaluation.md) | ≥ 10 of 12 | Harness ready; baseline run pending |
+| Quality | Sampled citations that support their claim (graded) | ≥ 90% | Harness ready; baseline run pending |
+| Quality | Average score on the [evaluation rubric](docs/evaluation.md) (graded) | ≥ 4 / 5 | Harness ready; baseline run pending |
+| Quality | Required sections present | 100% | **100%** ✅ (Fixsmith) |
+| Quality | Arithmetic that recomputes correctly | All | **15 of 15** ✅ (Fixsmith) |
+| Quality | Research figures with a citation next to them | Tracked | **21%** ⚠️ (Fixsmith) |
 | Reliability | Runs completing all 9 stages, excluding user billing errors | ≥ 95% | 1 of 1 (via `--resume`) |
-| Cost | Median cost of a `standard` run | ≤ $10 | **$16.89** ❌ |
-| Speed | Median time of a `standard` run | ≤ 15 min | **~28 min** ❌ |
+| Cost | Median cost of a `standard` run | ≤ $10 | **$16.89** ❌ (v0.1, before caching) |
+| Speed | Median time of a `standard` run | ≤ 15 min | **~28 min** ❌ (v0.1) |
 
 Actuals are published even when they miss the target. A metric you only report when it's green
 isn't a metric.
@@ -134,11 +139,15 @@ Full reasoning and alternatives are in the [decision log](docs/decisions.md).
   consistent and comparable, and lets users re-weight what matters to them.
 - **The verdict stage has no web access** (D4). The judgment can only use evidence the reader can see.
 - **Fail fast and resume** (D8). This came straight from dogfooding (see below).
+- **Brief hand-offs for searching stages, full evidence for the verdict** (D10). Cuts what every
+  search iteration re-reads without changing what the judgment rests on.
+- **Deterministic checks first, a model grader second** (D11). Free checks run on every report; a
+  different model grades, to reduce self-preference.
 - **Local CLI before a web app** (D7). It's the fastest path to real usage, with no accounts or hosting, and ideas stay on the user's machine.
 
 ## What dogfooding changed
 
-The first live run is the reason v0.2 exists ([details](docs/prd.md#8-learnings-from-dogfooding)):
+The first live run is the reason v0.2 and v0.3 exist ([details](docs/prd.md#8-learnings-from-dogfooding)):
 
 - **It ran out of API credit after 2 of 9 stages, then tried two more.** → Shipped fail-fast on
   billing errors and `--resume`. A later stop at 8 of 9 cost $0.65 to finish instead of ~$16 to re-run.
@@ -146,6 +155,11 @@ The first live run is the reason v0.2 exists ([details](docs/prd.md#8-learnings-
   pages are read into context.
   → Enabled prompt caching, added `--max-cost`, and set condensed stage summaries as the next lever.
 - **My pre-launch cost estimate ($8-12) was wrong.** → The README now quotes only measured numbers.
+- **Why it cost $16.89: only ~1% of input came from the cache.** Every search iteration re-read the
+  prompt at full price. → v0.3 logs cost and cache hit rate per stage (`vforge cost`), and sends
+  short briefs instead of full earlier stages to searching stages (~11% fewer input tokens).
+- **"Is it good?" had no answer.** → v0.3 built the evaluation harness. Its first finding: coverage
+  and arithmetic pass, but citations often aren't next to the numbers they support.
 
 ## Quick start
 
@@ -178,6 +192,16 @@ vforge ideate "B2B software for veterinary clinics" -n 8 --context "ex-vet tech,
 
 # Finish a run that stopped (budget reached, out of credit, Ctrl-C)
 vforge research --resume reports/2026-12-09-your-idea
+
+# See where a run's money went, stage by stage
+vforge cost reports/2026-12-09-your-idea
+
+# Check a report's quality (free, offline); add --grade for a model-graded rubric and citation audit
+vforge eval check reports/2026-12-09-your-idea
+
+# Run the 12-case benchmark, then compare a branch against the baseline
+vforge eval benchmark --out evals/runs/baseline
+vforge eval compare evals/runs/baseline evals/runs/my-branch
 ```
 
 | Option | Default | Notes |
@@ -190,20 +214,25 @@ vforge research --resume reports/2026-12-09-your-idea
 | `--effort` | by depth | `low`, `medium`, `high`, `xhigh`, `max` |
 | `--out` | `reports/` | Where reports are written |
 | `--fast` | off | Claude fast mode on Opus 5.5: up to ~2.5x faster output at 2x token price |
+| `--handoff condensed\|full` | `condensed` | Searching stages get short briefs of earlier stages (cheaper); the verdict always gets full text |
+| `--summary-model` | `claude-sonnet-5-5` | Model that writes the hand-off briefs |
 | `--quiet` | off | Hide individual search queries |
 | `--no-fallbacks` | fallbacks on | If Claude declines a request, the API retries on a fallback model; this turns that off |
 
 Each run writes a folder containing `report.md` (verdict first, then the evidence, then every
-source), `scorecard.json` (verdict, scores, profitability snapshot, usage and cost) and `stages/`
-(each stage's raw output and sources).
+source), `scorecard.json` (verdict, scores, profitability snapshot, usage and cost per stage) and
+`stages/` (each stage's raw output, sources and hand-off brief).
 
 ## Cost and time
 
-A `standard` run makes 9 Claude requests and roughly 40-70 web searches. Most of the cost is
-input tokens, since search results, fetched pages and earlier stages are read into context.
+A `standard` run makes 9 research requests, a few small brief-writing requests, and roughly 40-70
+web searches. Most of the cost is input tokens: each search iteration re-reads the prompt, earlier
+research and every search result so far, so how much of that comes from the prompt cache decides
+the bill. `vforge cost FOLDER` shows it stage by stage.
 
 **Measured:** the [Fixsmith example](examples/README.md) took about 28 minutes and cost about
-**$17** at `standard` depth on Claude Opus 5.5, on v0.1, before prompt caching was added.
+**$17** at `standard` depth on Claude Opus 5.5, on v0.1, before prompt caching was added. Only ~1%
+of its input tokens were cache reads. A v0.3 measurement is the next item in [scope](#scope).
 
 To spend less or go faster:
 - `--depth quick` uses fewer searches and lower effort.
