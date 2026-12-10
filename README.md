@@ -14,6 +14,8 @@ a scorecard**, a go-to-market strategy and a 30/60/90-day plan.
 
 Every claim is meant to be sourced, every estimate shows its math, and the verdict is allowed to be "no".
 
+[![Watch the 2-minute demo](docs/media/demo-poster.jpg)](docs/media/ventureforge-demo.mp4)
+
 ## At a glance
 
 | | |
@@ -24,6 +26,7 @@ Every claim is meant to be sourced, every estimate shows its math, and the verdi
 | **Status** | v0.3 beta. CLI, CI on Python 3.10-3.13, offline test suite, [evaluation harness](docs/evaluation.md). |
 | **First real run** | [Fixsmith](examples/README.md): **PIVOT, 39/100**. It found a direct competitor launched a year earlier, showed that paid acquisition never pays back, and proposed a narrower wedge with a $5-8k validation test. |
 | **Honest gaps** | The first run cost $16.89 and took ~28 min, against targets of ≤ $10 and ≤ 15 min; v0.3 found why ([below](#what-dogfooding-changed)). The first evaluation found that only 21% of research figures cite a source next to the number. |
+| **Demo** | [2-minute video](docs/media/ventureforge-demo.mp4): a real run, the verdict, the evaluation harness and the cost diagnosis |
 | **Product docs** | [PRD](docs/prd.md) · [Decision log](docs/decisions.md) · [Evaluation plan](docs/evaluation.md) · [Architecture](docs/architecture.md) · [Roadmap](docs/roadmap.md) |
 
 ```console
