@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ventureforge"
-version = "0.2.0"
+version = "0.3.0"
 description = "An AI agent that researches, vets and plans business ideas end to end, powered by Claude."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -59,4 +59,6 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
 ignore = ["B008", "UP007", "UP045", "RUF001"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["B", "SIM"]
+"tests/*" = ["B", "SIM", "RUF001", "RUF003"]
+# The arithmetic checker matches Unicode operators (×, ÷, −, –) on purpose.
+"ventureforge/evals/checks.py" = ["RUF001", "RUF002", "RUF003"]

@@ -38,3 +38,5 @@ jobs:
         run: |
           vforge --version
           vforge stages
+          vforge eval check examples/fixsmith
+          vforge cost examples/fixsmith

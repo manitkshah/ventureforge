@@ -20,8 +20,8 @@ from rich.table import Table
 
 from . import __version__
 from .ideate import ideas_markdown, ideate
-from .llm import DEFAULT_MODEL, EFFORTS, FAST_MODELS, LLM, Usage
-from .pipeline import DEPTHS, ResearchRun, run_research
+from .llm import DEFAULT_MODEL, DEFAULT_SUMMARY_MODEL, EFFORTS, FAST_MODELS, LLM, Usage
+from .pipeline import DEPTHS, HANDOFFS, ResearchRun, run_research
 from .report import VERDICT_LABEL, load_run, prior_usage, save_run, slugify
 from .stages import STAGES
 
@@ -55,7 +55,11 @@ def _read(text: Optional[str], file: Optional[Path], what: str, required: bool) 
     return value
 
 
-def _validate(depth: str, effort: Optional[str], max_cost: float, fast: bool = False, model: str = "") -> None:
+def _validate(
+    depth: str, effort: Optional[str], max_cost: float, fast: bool = False, model: str = "", handoff: str = "condensed"
+) -> None:
+    if handoff not in HANDOFFS:
+        raise _fail(f"--handoff must be one of: {', '.join(HANDOFFS)}")
     if fast and model not in FAST_MODELS:
         raise _fail(f"--fast is only available on: {', '.join(FAST_MODELS)}")
     if depth not in DEPTHS:
@@ -102,9 +106,10 @@ def _print_summary(run: ResearchRun, folder: Path, started: float) -> None:
         console.print(f'[yellow]Finish it later with: vforge research --resume "{folder}"[/yellow]')
     console.print(
         f"[dim]{(time.monotonic() - started) / 60:.1f} min · "
-        f"{usage.input_tokens + usage.cache_read_tokens:,} in / {usage.output_tokens:,} out tokens · "
-        f"{usage.web_searches} searches · est. ${usage.cost(run.model):.2f} total[/dim]"
+        f"{usage.total_input_tokens:,} in ({usage.cache_hit_rate:.0%} from cache) / {usage.output_tokens:,} out tokens"
+        f" · {usage.web_searches} searches · est. ${usage.cost(run.model):.2f} total[/dim]"
     )
+    console.print(f'[dim]Per-stage cost: vforge cost "{folder}"[/dim]')
     console.print(f"\nReport: [bold]{folder / 'report.md'}[/bold]")
 
 
@@ -123,8 +128,17 @@ def _research(
     resume_folder: Optional[Path] = None,
     existing: Optional[dict] = None,
     prior: Optional[Usage] = None,
+    handoff: str = "condensed",
+    summary_model: str = DEFAULT_SUMMARY_MODEL,
+    card: Optional[dict] = None,
 ) -> ResearchRun:
-    llm = LLM(model=model, effort=effort or DEPTHS[depth]["effort"], use_fallbacks=fallbacks, fast=fast)
+    llm = LLM(
+        model=model,
+        effort=effort or DEPTHS[depth]["effort"],
+        use_fallbacks=fallbacks,
+        fast=fast,
+        summary_model=summary_model,
+    )
     started = time.monotonic()
     timers: dict[str, float] = {}
 
@@ -148,7 +162,7 @@ def _research(
     console.print(Panel.fit(idea.strip()[:400], title="VentureForge · researching", border_style="cyan"))
     console.print(
         f"[dim]model {model}{' (fast)' if fast else ''} · depth {depth} · effort {llm.effort} · "
-        f"budget ${max_cost:.2f}[/dim]"
+        f"handoff {handoff} · budget ${max_cost:.2f}[/dim]"
     )
     if existing:
         names = ", ".join(s.title for s in STAGES if s.key in existing)
@@ -167,6 +181,9 @@ def _research(
         existing=existing,
         max_cost=max_cost,
         prior_usage=prior,
+        handoff=handoff,
+        stage_usage=(card or {}).get("stage_usage"),
+        prior_wall_seconds=float((card or {}).get("wall_seconds") or 0.0),
     )
     folder = save_run(run, out, resume_folder)
     _print_summary(run, folder, started)
@@ -210,9 +227,17 @@ def research(
     fast: bool = typer.Option(
         False, "--fast", help="Use Claude fast mode: up to ~2.5x faster output at 2x token price (Opus 5.5)."
     ),
+    handoff: str = typer.Option(
+        "condensed",
+        "--handoff",
+        help="condensed: web-searching stages get short briefs of earlier stages (cheaper). full: full text.",
+    ),
+    summary_model: str = typer.Option(
+        DEFAULT_SUMMARY_MODEL, "--summary-model", help="Model that writes the hand-off briefs."
+    ),
 ):
     """Run the full research and vetting pipeline on one idea."""
-    _validate(depth, effort, max_cost, fast, model)
+    _validate(depth, effort, max_cost, fast, model, handoff)
     _require_credentials()
     ctx = _read(context, context_file, "context", False)
     if resume is not None:
@@ -231,6 +256,9 @@ def research(
             resume_folder=resume,
             existing=existing,
             prior=prior_usage(card),
+            handoff=card.get("handoff", handoff),
+            summary_model=summary_model,
+            card=card,
         )
     else:
         run = _research(
@@ -244,6 +272,8 @@ def research(
             max_cost=max_cost,
             quiet=quiet,
             fast=fast,
+            handoff=handoff,
+            summary_model=summary_model,
         )
     if run.errors:
         raise typer.Exit(1)
@@ -316,6 +346,205 @@ def ideate_cmd(
             quiet=quiet,
             fast=fast,
         )
+
+
+eval_app = typer.Typer(no_args_is_help=True, help="Measure report quality: checks, grading and the benchmark.")
+app.add_typer(eval_app, name="eval")
+
+
+def _check_table(c: dict) -> Table:
+    t = Table(title=f"Checks · {Path(c['folder']).name}", show_header=False)
+    t.add_column("Metric")
+    t.add_column("Result", justify="right")
+    rows = [
+        ("Verdict / score", f"{c['verdict']} · {c['score']}/100 (recomputed {c['score_recomputed']})"),
+        ("Coverage of required sections", f"{c['coverage']:.0%}"),
+        ("Research figures with a citation", f"{c['cited_figure_share']:.0%}"),
+        ("...cited or labeled as an estimate", f"{c['traceable_figure_share']:.0%}"),
+        ("Citations per 1k words", str(c["citations_per_1k_words"])),
+        ("Unique sources / domains", f"{c['unique_sources']} / {c['unique_domains']}"),
+        ("Named competitors (with pricing)", f"{c['named_competitors']} ({c['competitors_with_pricing']})"),
+        ("Kill criteria measurable", f"{c['kill_criteria_measurable']:.0%} of {c['kill_criteria']}"),
+        ("Assumptions with numeric thresholds", f"{c['assumptions_measurable']:.0%} of {c['assumptions']}"),
+        ("Arithmetic checks passing", f"{c['math_checked'] - len(c['math_errors'])} of {c['math_checked']}"),
+        ("Cost / time", f"${c['cost_usd']} · {c['minutes'] if c['minutes'] is not None else '–'} min"),
+    ]
+    for k, v in rows:
+        t.add_row(k, v)
+    return t
+
+
+@eval_app.command("check")
+def eval_check(
+    folder: Path = typer.Argument(..., exists=True, file_okay=False, help="A report folder."),
+    grade: bool = typer.Option(False, "--grade", help="Also grade with Claude (rubric + citation audit; costs money)."),
+    citations: int = typer.Option(20, "--citations", help="Citations to audit when grading."),
+    grader_model: str = typer.Option("claude-sonnet-5-5", "--grader-model", help="Model that grades."),
+):
+    """Check one report: coverage, citations, arithmetic, specificity, actionability."""
+    from .evals.checks import check_report
+    from .evals.grader import grade_report
+
+    c = check_report(folder).to_dict()
+    (folder / "checks.json").write_text(json.dumps(c, indent=2), encoding="utf-8")
+    console.print(_check_table(c))
+    for e in c["math_errors"]:
+        console.print(
+            f"[yellow]Arithmetic:[/yellow] {e['line']} [dim](stated {e['expected']}, computed {e['computed']})[/dim]"
+        )
+    for stage, missing in c["coverage_missing"].items():
+        console.print(f"[yellow]Missing in {stage}:[/yellow] {', '.join(missing)}")
+    if grade:
+        _require_credentials()
+        with console.status("Grading..."):
+            g = grade_report(folder, LLM(model=grader_model, effort="medium"), citations=citations)
+        for dim, score in g.rubric.items():
+            console.print(f"{dim:22} {score}/5  [dim]{g.rubric_rationale[dim][:100]}[/dim]")
+        support = "–" if g.citation_support is None else f"{g.citation_support:.0%}"
+        console.print(
+            f"Rubric average {g.rubric_average} · citation support {support} · grading cost ${g.cost_usd:.2f}"
+        )
+    console.print(f"[dim]Saved {folder / 'checks.json'}[/dim]")
+
+
+@eval_app.command("benchmark")
+def eval_benchmark(
+    out: Path = typer.Option(
+        None, "--out", "-o", help="Folder for runs (default evals/runs/<date>). Re-run to resume."
+    ),
+    cases: Optional[str] = typer.Option(None, "--cases", help="Comma-separated case ids (default: all 12)."),
+    repeat: int = typer.Option(1, "--repeat", min=1, max=5, help="Runs per case, to measure consistency."),
+    depth: str = typer.Option("standard", "--depth", "-d"),
+    model: str = typer.Option(ENV_MODEL, "--model", "-m"),
+    handoff: str = typer.Option("condensed", "--handoff"),
+    max_cost: float = typer.Option(DEFAULT_MAX_COST, "--max-cost", help="Budget per run, in USD."),
+    max_total_cost: float = typer.Option(200.0, "--max-total-cost", help="Stop starting runs past this total, in USD."),
+    grade: bool = typer.Option(True, "--grade/--no-grade", help="Grade each report with Claude."),
+    grader_model: str = typer.Option("claude-sonnet-5-5", "--grader-model"),
+    cases_file: Optional[Path] = typer.Option(None, "--cases-file", exists=True, dir_okay=False),
+):
+    """Run the benchmark ideas, check and grade every report, and write summary.md."""
+    from .evals.benchmark import load_cases, run_benchmark
+
+    _validate(depth, None, max_cost, False, model, handoff)
+    _require_credentials()
+    bench = load_cases(cases_file)
+    chosen = bench["cases"]
+    if cases:
+        ids = {c.strip() for c in cases.split(",")}
+        chosen = [c for c in chosen if c["id"] in ids]
+        if unknown := ids - {c["id"] for c in chosen}:
+            raise _fail(f"Unknown case ids: {', '.join(sorted(unknown))}")
+    out = out or Path("evals/runs") / date.today().isoformat()
+    console.print(
+        f"[bold]Benchmark[/bold]: {len(chosen)} case(s) × {repeat} · {model} · {depth} · handoff {handoff} · "
+        f"total budget ${max_total_cost:.0f} → {out}"
+    )
+    llm = LLM(model=model, effort=DEPTHS[depth]["effort"])
+    _, stopped = run_benchmark(
+        chosen,
+        out_dir=out,
+        llm=llm,
+        depth=depth,
+        repeat=repeat,
+        max_cost_per_run=max_cost,
+        max_total_cost=max_total_cost,
+        handoff=handoff,
+        on_case=lambda name, what: console.print(f"[cyan]>[/cyan] {name} ({what})"),
+    )
+    if stopped:
+        console.print(f"[yellow]Stopped: {stopped}. Re-run the same command to continue.[/yellow]")
+    _write_summary(out, grader=LLM(model=grader_model, effort="medium") if grade else None)
+
+
+def _write_summary(out: Path, grader: Optional[LLM] = None, regrade: bool = False) -> dict:
+    from .evals.benchmark import case_folders, evaluate_folders, summarize, summary_markdown
+
+    folders = case_folders(out)
+    with console.status(f"Checking{' and grading' if grader else ''} {len(folders)} report(s)..."):
+        rows = evaluate_folders(folders, grader=grader, regrade=regrade)
+    s = summarize(rows)
+    (out / "summary.json").write_text(json.dumps(s, indent=2), encoding="utf-8")
+    md = summary_markdown(s)
+    (out / "summary.md").write_text(md, encoding="utf-8")
+    console.print(Markdown(md))
+    console.print(f"[dim]Saved {out / 'summary.md'}[/dim]")
+    return s
+
+
+@eval_app.command("summarize")
+def eval_summarize(
+    out: Path = typer.Argument(..., exists=True, file_okay=False, help="A benchmark folder."),
+    grade: bool = typer.Option(False, "--grade", help="Grade reports that have no grade.json yet."),
+    regrade: bool = typer.Option(False, "--regrade", help="Grade every report again."),
+    grader_model: str = typer.Option("claude-sonnet-5-5", "--grader-model"),
+):
+    """Re-check a benchmark folder and rewrite its summary (grading is optional)."""
+    if grade or regrade:
+        _require_credentials()
+    _write_summary(out, LLM(model=grader_model, effort="medium") if (grade or regrade) else None, regrade)
+
+
+@eval_app.command("compare")
+def eval_compare(
+    base: Path = typer.Argument(..., exists=True, help="Baseline benchmark folder or summary.json."),
+    new: Path = typer.Argument(..., exists=True, help="New benchmark folder or summary.json."),
+):
+    """Compare two benchmark summaries; exits 1 if quality regressed or cost rose without a quality gain."""
+    from .evals.benchmark import compare
+
+    def load(p: Path) -> dict:
+        return json.loads((p / "summary.json" if p.is_dir() else p).read_text(encoding="utf-8"))
+
+    regressions, improvements = compare(load(base), load(new))
+    for line in improvements:
+        console.print(f"[green]▲ {line}[/green]")
+    for line in regressions:
+        console.print(f"[red]▼ {line}[/red]")
+    if not regressions and not improvements:
+        console.print("No change beyond noise.")
+    if regressions:
+        raise typer.Exit(1)
+
+
+@app.command()
+def cost(
+    folder: Path = typer.Argument(..., exists=True, file_okay=False, help="A report folder."),
+):
+    """Show where a run's money and time went, stage by stage."""
+    card, _ = load_run(folder)
+    model = card.get("model", DEFAULT_MODEL)
+    per_stage = card.get("stage_usage") or {}
+    table = Table(title=f"Cost by stage · {model} · handoff {card.get('handoff', 'full')}")
+    for col in ("Stage", "Input tok", "From cache", "Output tok", "Searches", "Time", "Cost"):
+        table.add_column(col, justify="right" if col != "Stage" else "left")
+    for s in STAGES:
+        d = per_stage.get(s.key)
+        if not d:
+            continue
+        u = Usage.from_dict(d)
+        table.add_row(
+            s.title,
+            f"{u.total_input_tokens:,}",
+            f"{u.cache_hit_rate:.0%}",
+            f"{u.output_tokens:,}",
+            str(u.web_searches),
+            f"{u.seconds:.0f}s",
+            f"${d.get('estimated_cost_usd', u.cost(model)):.2f}",
+        )
+    total = card.get("usage") or {}
+    table.add_row(
+        "[bold]Total[/bold]",
+        "",
+        "",
+        "",
+        str(total.get("web_searches", "")),
+        f"{(card.get('wall_seconds') or 0) / 60:.0f} min wall" if card.get("wall_seconds") else "",
+        f"[bold]${total.get('estimated_cost_usd', 0):.2f}[/bold]",
+    )
+    console.print(table)
+    if not per_stage:
+        console.print("[dim]This run was saved before v0.3, so only its total is recorded.[/dim]")
 
 
 @app.command()

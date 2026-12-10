@@ -12,11 +12,20 @@ Organized by **Now / Next / Later** rather than dates. Priorities are driven by 
 - Reliability: fail fast on billing/auth errors, `--resume`, safe Ctrl-C
 - `vforge doctor`, CI on Python 3.10-3.13, offline test suite
 
+## Now (v0.3, shipped)
+- Evaluation harness: `vforge eval check`, `eval benchmark` (12 labeled cases), `eval compare` regression gate
+- Condensed hand-offs between web-searching stages (`--handoff`)
+- Per-stage cost, cache hit rate and wall time in `scorecard.json`; `vforge cost`
+- Corrected cost accounting for cache writes and per-model cache-read rates
+
 ## Next
 | Item | Why |
 |---|---|
-| **Cut cost per run toward ≤ $10**: pass condensed summaries of earlier stages to later ones, and measure prompt caching savings | The first full run cost $16.89 with 3.3M input tokens |
-| **Evaluation harness** (see [evaluation.md](evaluation.md)) with a fixed set of benchmark ideas | Make prompt and model changes measurable instead of anecdotal |
+| **Run the baseline benchmark** and publish it in the README | Fill in verdict accuracy, citation support and rubric with measured numbers |
+| **Confirm a standard run ≤ $10** with `vforge cost` on v0.3 | Fixsmith read ~1% of input from cache; caching and briefs should fix most of the cost, but it's unmeasured |
+| **Citation on every figure**: prompt change, judged by the benchmark | Only 21% of research figures cite in the same sentence or row |
+| **Model routing**: Sonnet 5.5 for research stages, Opus for verdict and strategy, if the benchmark holds | Roughly halves the cost of the research stages |
+| **Calibrate the grader** against human grades on 3 reports | Trust the rubric before gating on it |
 | **`vforge compare`**: rank several researched ideas side by side | The real decision is usually "which idea", not "this idea" |
 | **Spreadsheet export** of the unit-economics model (CSV/XLSX) | Founders want to change assumptions and see the numbers move |
 | **Re-run one stage** with extra guidance (`--redo competitors --note "focus on EU"`) | Cheap iteration on the part that matters |

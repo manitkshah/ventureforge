@@ -107,3 +107,43 @@ that stops cleanly in the same resumable way. Ctrl-C saves partial work too.
 
 **Why.** Research quality is the product. Users who want cheaper runs can choose a smaller model
 knowingly, and the [evaluation plan](evaluation.md) is how we'd justify changing the default.
+
+---
+
+### D10. Condensed hand-offs between web-searching stages (v0.3)
+
+**Context.** Every server-side search iteration re-reads the whole prompt, including the full text
+of earlier stages. In the Fixsmith run, Strategy carried ~30k tokens of earlier research through
+each of its iterations.
+
+**Decision.** After each stage that a later web-searching stage depends on, a small model (Claude
+Sonnet 5.5, no web) writes a brief of at most 350 words: conclusions, every key figure with its unit
+and source status, named companies and prices, open questions. Web-searching stages get the briefs.
+The verdict stage, which has no web access and is the judgment, still gets every stage in full, and
+the structured verdict JSON is always passed in full. `--handoff full` restores the v0.2 behavior.
+
+**Why.** It cuts the re-read prefix by roughly three quarters (about 370k input tokens, or 11%, on
+Fixsmith's numbers) for about $0.10 of brief-writing, without touching the evidence the verdict
+rests on (D4).
+
+**Trade-off.** Later stages see less detail from earlier ones and could repeat searches or miss a
+nuance. That is a quality risk the benchmark has to clear before the default is trusted; if it
+doesn't, the fix is a longer brief, not reverting the idea.
+
+---
+
+### D11. Evaluation: deterministic checks first, a model grader second (v0.3)
+
+**Decision.** The harness has three layers: free, offline checks on any saved report (coverage,
+arithmetic, citation density, specificity, actionability, score integrity); a model grader
+(rubric and a citation audit that fetches the sources); and a 12-case benchmark with labeled
+verdicts and context pairs, plus a regression gate (`vforge eval compare`).
+
+**Why.** Deterministic checks are cheap enough to run on every report and can't drift. Judgment
+calls (does the source say this?) need a model, so the grader defaults to a different model from
+the writer to reduce self-preference. Labels on known-bad ideas and context pairs test the two
+product promises that matter most: it says no, and the founder changes the answer.
+
+**Trade-off.** The labels are one person's judgment, and the arithmetic checker is heuristic. Both
+are documented in [evaluation.md](evaluation.md), and both are erring toward under-reporting.
+

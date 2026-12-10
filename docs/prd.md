@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | v0.2, beta |
+| **Status** | v0.3, beta |
 | **Owner** | [@manitkshah](https://github.com/manitkshah) |
 | **Last updated** | December 2026 |
 
@@ -68,6 +68,8 @@ spent on an idea that a few hours of honest research would have killed or reshap
 | R10 | Ideation mode: scan a space, generate and pre-screen ideas | P1 | Shipped |
 | R11 | Setup check (`doctor`) that spends no tokens | P2 | Shipped (v0.2) |
 | R12 | Compare several ideas side by side | P2 | Planned |
+| R14 | Measure report quality on a fixed benchmark, with a regression gate | P1 | Shipped (v0.3) |
+| R15 | Per-stage cost and cache visibility | P1 | Shipped (v0.3) |
 | R13 | Export to PDF / Google Docs / spreadsheet model | P2 | Planned |
 
 ## 6. Success metrics
@@ -111,3 +113,11 @@ The first live run ("Fixsmith", an AI home-repair assistant) is the reason v0.2 
 - **The output was worth it**: a PIVOT verdict (39/100) that found a direct competitor launched a year
   earlier, showed paid acquisition can never pay back, and proposed a narrower, testable wedge with a
   $5-8k validation test and hard kill criteria. See the [example report](../examples/README.md).
+- **Why it cost $16.89 (found in v0.3).** Only 45K of the run's 3.3M input tokens were cache reads,
+  about 1%. Each search iteration re-read the whole prompt (earlier stages plus every search result
+  so far) at full price. → v0.3 records cache hit rate per stage to confirm v0.2's caching works on
+  these loops, and shrinks what's re-read with condensed hand-offs (~11% fewer input tokens).
+- **The first evaluation found a real gap.** Deterministic checks on Fixsmith pass on coverage,
+  arithmetic (15 of 15) and actionability, but only 21% of research figures have a citation next
+  to them. That's the first prompt experiment for the benchmark.
+

@@ -16,6 +16,8 @@ from typing import Any
 import anthropic
 
 DEFAULT_MODEL = "claude-opus-5-5"
+# Writes the short hand-off briefs passed between stages; cheap, no web access.
+DEFAULT_SUMMARY_MODEL = "claude-sonnet-5-5"
 
 # Approximate list prices (USD per 1M tokens) used only for the cost estimate
 # printed at the end of a run. Check https://www.anthropic.com/pricing for current rates.
@@ -25,6 +27,11 @@ PRICING = {
     "claude-haiku-5-5": (0.10, 0.50),
     "claude-fable-5-2": (8.00, 40.00),
 }
+# Cache reads bill at a fraction of the input price; it varies by model. Cache writes (5-minute)
+# bill at 1.25x input.
+CACHE_READ_MULTIPLIER = {"claude-opus-5-5": 0.05, "claude-fable-5-2": 0.025}
+DEFAULT_CACHE_READ_MULTIPLIER = 0.10
+CACHE_WRITE_MULTIPLIER = 1.25
 WEB_SEARCH_PRICE_PER_1K = 10.00
 # Models that support fast mode (speed="fast"), which bills tokens at 2x the standard rate.
 FAST_MODELS = ("claude-opus-5-5", "claude-fable-5-2")
@@ -48,13 +55,16 @@ class StageRefused(RuntimeError):
 
 @dataclass
 class Usage:
-    input_tokens: int = 0
+    input_tokens: int = 0  # uncached input
     output_tokens: int = 0
     cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
     web_searches: int = 0
     web_fetches: int = 0
     seconds: float = 0.0
     fast: bool = False
+    # Spend on side requests priced at another model's rates (hand-off briefs), already in USD.
+    extra_cost_usd: float = 0.0
 
     def add(self, other: Usage) -> None:
         for name in self.__dataclass_fields__:
@@ -67,11 +77,51 @@ class Usage:
         inp, out = PRICING.get(model, PRICING[DEFAULT_MODEL])
         if self.fast:
             inp, out = inp * FAST_PRICE_MULTIPLIER, out * FAST_PRICE_MULTIPLIER
+        read = CACHE_READ_MULTIPLIER.get(model, DEFAULT_CACHE_READ_MULTIPLIER)
         return (
             self.input_tokens * inp / 1e6
-            + self.cache_read_tokens * inp * 0.05 / 1e6
+            + self.cache_read_tokens * inp * read / 1e6
+            + self.cache_write_tokens * inp * CACHE_WRITE_MULTIPLIER / 1e6
             + self.output_tokens * out / 1e6
             + self.web_searches * WEB_SEARCH_PRICE_PER_1K / 1000
+            + self.extra_cost_usd
+        )
+
+    @property
+    def total_input_tokens(self) -> int:
+        return self.input_tokens + self.cache_read_tokens + self.cache_write_tokens
+
+    @property
+    def cache_hit_rate(self) -> float:
+        """Share of input tokens read from the prompt cache."""
+        total = self.total_input_tokens
+        return self.cache_read_tokens / total if total else 0.0
+
+    def to_dict(self, model: str) -> dict:
+        return {
+            "input_tokens": self.input_tokens,
+            "cache_read_tokens": self.cache_read_tokens,
+            "cache_write_tokens": self.cache_write_tokens,
+            "output_tokens": self.output_tokens,
+            "web_searches": self.web_searches,
+            "web_fetches": self.web_fetches,
+            "seconds": round(self.seconds, 1),
+            "extra_cost_usd": round(self.extra_cost_usd, 4),
+            "cache_hit_rate": round(self.cache_hit_rate, 3),
+            "estimated_cost_usd": round(self.cost(model), 2),
+        }
+
+    @classmethod
+    def from_dict(cls, d: dict) -> Usage:
+        return cls(
+            input_tokens=d.get("input_tokens", 0),
+            output_tokens=d.get("output_tokens", 0),
+            cache_read_tokens=d.get("cache_read_tokens", 0),
+            cache_write_tokens=d.get("cache_write_tokens", 0),
+            web_searches=d.get("web_searches", 0),
+            web_fetches=d.get("web_fetches", 0),
+            seconds=d.get("seconds", 0.0),
+            extra_cost_usd=d.get("extra_cost_usd", 0.0),
         )
 
 
@@ -81,6 +131,7 @@ class StageResult:
     sources: list[dict[str, str]] = field(default_factory=list)
     usage: Usage = field(default_factory=Usage)
     data: Any = None  # parsed JSON for structured stages
+    summary: str | None = None  # condensed hand-off brief for downstream stages
 
 
 class LLM:
@@ -93,6 +144,7 @@ class LLM:
         use_fallbacks: bool = True,
         fast: bool = False,
         client: anthropic.Anthropic | None = None,
+        summary_model: str = DEFAULT_SUMMARY_MODEL,
     ) -> None:
         if fast and model not in FAST_MODELS:
             raise ValueError(f"Fast mode is only available on: {', '.join(FAST_MODELS)}")
@@ -100,6 +152,7 @@ class LLM:
         self.model = model
         self.effort = effort
         self.use_fallbacks = use_fallbacks
+        self.summary_model = summary_model
         self.client = client or anthropic.Anthropic(max_retries=4)
 
     def run(
@@ -112,6 +165,8 @@ class LLM:
         json_schema: dict | None = None,
         max_tokens: int = 64000,
         on_event: Callable[[str], None] | None = None,
+        search: bool = True,
+        max_fetches: int | None = None,
     ) -> StageResult:
         output_config: dict[str, Any] = {"effort": self.effort}
         if json_schema is not None:
@@ -128,10 +183,16 @@ class LLM:
             "cache_control": {"type": "ephemeral"},
         }
         if web:
-            params["tools"] = [
-                {"type": "web_search_20260318", "name": "web_search", "max_uses": max_searches},
-                {"type": "web_fetch_20260318", "name": "web_fetch", "max_uses": max(2, max_searches // 2)},
-            ]
+            fetch = {
+                "type": "web_fetch_20260318",
+                "name": "web_fetch",
+                "max_uses": max_fetches if max_fetches is not None else max(2, max_searches // 2),
+            }
+            params["tools"] = [fetch]
+            if search:
+                params["tools"].insert(
+                    0, {"type": "web_search_20260318", "name": "web_search", "max_uses": max_searches}
+                )
         if self.fast:
             # Up to ~2.5x faster output at premium pricing.
             params["speed"] = "fast"
@@ -200,12 +261,34 @@ class LLM:
             data=data,
         )
 
+    def summarize(self, system: str, prompt: str, max_tokens: int = 4000) -> tuple[str, Usage]:
+        """One short request on the summary model, with no tools.
+
+        The returned usage carries only its dollar cost (``extra_cost_usd``) and time, so it can be
+        added to a stage's usage without being priced at the main model's rates."""
+        params: dict[str, Any] = {
+            "model": self.summary_model,
+            "max_tokens": max_tokens,
+            "system": system,
+            "output_config": {"effort": "low"},
+            "messages": [{"role": "user", "content": prompt}],
+        }
+        started = time.monotonic()
+        with self.client.beta.messages.stream(**params) as stream:
+            msg = stream.get_final_message()
+        raw = Usage()
+        _accumulate_usage(raw, msg)
+        usage = Usage(extra_cost_usd=raw.cost(self.summary_model), seconds=time.monotonic() - started)
+        text = "\n".join(b.text for b in msg.content if getattr(b, "type", None) == "text").strip()
+        return text, usage
+
 
 def _accumulate_usage(usage: Usage, msg: Any) -> None:
     u = getattr(msg, "usage", None)
     if u is None:
         return
-    usage.input_tokens += (getattr(u, "input_tokens", 0) or 0) + (getattr(u, "cache_creation_input_tokens", 0) or 0)
+    usage.input_tokens += getattr(u, "input_tokens", 0) or 0
+    usage.cache_write_tokens += getattr(u, "cache_creation_input_tokens", 0) or 0
     usage.cache_read_tokens += getattr(u, "cache_read_input_tokens", 0) or 0
     usage.output_tokens += getattr(u, "output_tokens", 0) or 0
     stu = getattr(u, "server_tool_use", None)
